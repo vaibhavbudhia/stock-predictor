@@ -1,0 +1,89 @@
+import psycopg
+
+DSN = "host=localhost port=5432 dbname=marketpulse user=postgres password=devpassword"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS daily_prices (
+    symbol TEXT NOT NULL,
+    trade_date DATE NOT NULL,
+    open DOUBLE PRECISION,
+    high DOUBLE PRECISION,
+    low DOUBLE PRECISION,
+    close DOUBLE PRECISION,
+    volume BIGINT,
+    ingested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (symbol, trade_date)
+);
+
+SELECT create_hypertable(
+    'daily_prices', 'trade_date',
+    chunk_time_interval => INTERVAL '1 year',
+    if_not_exists => TRUE
+);
+
+CREATE TABLE IF NOT EXISTS quarantine (
+    symbol TEXT NOT NULL,
+    trade_date DATE NOT NULL,
+    reason TEXT NOT NULL,
+    open DOUBLE PRECISION,
+    high DOUBLE PRECISION,
+    low DOUBLE PRECISION,
+    close DOUBLE PRECISION,
+    volume BIGINT,
+    ingested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (symbol, trade_date)
+);
+"""
+
+def connect():
+    con = psycopg.connect(DSN)
+    con.execute(SCHEMA)
+    con.commit()
+    return con
+
+import pandas as pd
+from marketpulse.validate import clean_daily, validate_daily, HARD_FAILS
+
+def drop_open_session(df, now):
+    if now.hour * 60 + now.minute >= 15 * 60 + 30:
+        return df
+    return df[df.index.date != now.date()]
+
+def num(x, cast=float):
+    return None if pd.isna(x) else cast(x)
+
+def load_symbol(con, symbol, df, now=None):
+    now = now or pd.Timestamp.now(tz="Asia/Kolkata")
+    df = drop_open_session(df, now)
+    checks = validate_daily(df)
+    clean, bad = clean_daily(df)
+
+    good_rows = [(symbol, d.date(), r.Open, r.High, r.Low, r.Close, int(r.Volume))
+                 for d, r in clean.iterrows()]
+    bad_rows = []
+    for d, r in bad.iterrows():
+        reason = ", ".join(c for c in HARD_FAILS if checks.loc[d, c])
+        bad_rows.append((symbol, d.date(), reason, num(r.Open), num(r.High),
+                         num(r.Low), num(r.Close), num(r.Volume, int)))
+
+    with con.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO daily_prices (symbol, trade_date, open, high, low, close, volume) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (symbol, trade_date) DO NOTHING", good_rows)
+        inserted = cur.rowcount
+        cur.executemany(
+            "INSERT INTO quarantine (symbol, trade_date, reason, open, high, low, close, volume) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (symbol, trade_date) DO NOTHING", bad_rows)
+        quarantined = cur.rowcount
+    con.commit()
+    return inserted, quarantined
+
+if __name__ == "__main__":
+    from marketpulse.fetch import get_daily_prices
+    from marketpulse.universe import SYMBOLS
+    con = connect()
+    for sym in SYMBOLS:
+        inserted, quarantined = load_symbol(con, sym, get_daily_prices(sym))
+        print(f"{sym}: {inserted} inserted, {quarantined} quarantined")
