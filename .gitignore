@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 models/
 reports/
+frontend/node_modules/
+frontend/dist/
+*.local
