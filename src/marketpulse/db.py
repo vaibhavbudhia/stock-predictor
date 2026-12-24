@@ -66,7 +66,7 @@ import pandas as pd
 from marketpulse.validate import clean_daily, validate_daily, HARD_FAILS
 
 def drop_open_session(df, now):
-    if now.hour * 60 + now.minute >= 18 * 6:
+    if now.hour * 60 + now.minute >= 18 * 60:
         return df
     return df[df.index.date != now.date()]
 
