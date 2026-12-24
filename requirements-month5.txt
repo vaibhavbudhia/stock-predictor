@@ -1,0 +1,8 @@
+# Month 5 Live Integration — ZERO mandatory new packages!
+# All Month 5 features use already-installed FastAPI/Starlette/uvicorn[standard]
+# (websockets==17.4 included) plus Python stdlib (PBKDF2-HMAC-SHA256 & HS256 JWT).
+#
+# Optional production scale-out packages (install only when moving off the
+# modular monolith per Blueprint §4.2):
+# redis>=5.0
+# celery>=5.4
