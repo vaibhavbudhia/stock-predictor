@@ -35,7 +35,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Activity }> = [
   { id: "scanner", label: "Scanner", icon: Activity },
   { id: "stock", label: "Stock & XAI", icon: LineChart },
   { id: "live", label: "Live & Alerts", icon: Radio },
-  { id: "universe", label: "Universe (50)", icon: Globe },
+  { id: "universe", label: "Universe", icon: Globe },
   { id: "paper", label: "Paper Trade", icon: Wallet },
   { id: "log", label: "Prediction Log", icon: History },
   { id: "performance", label: "Performance & Backtests", icon: BarChart3 },

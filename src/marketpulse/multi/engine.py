@@ -161,7 +161,8 @@ def predict(tf, bundle, prices, now):
             signal = "No signal"
         else:
             signal = NAMES[int(p.argmax())]
-        out[sym] = {"signal": signal, "confidence": round(float(top), 3), "candle": str(when)}
+        out[sym] = {"signal": signal, "confidence": round(float(top), 3), "candle": str(when),
+                    "probs": [round(float(x), 3) for x in p]}
     return out
 
 

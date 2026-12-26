@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+from marketpulse.universe import SYMBOLS
+
 
 @dataclass(frozen=True)
 class InstrumentInfo:
@@ -26,10 +28,7 @@ class InstrumentInfo:
         return asdict(self)
 
 
-STARTER_10_SYMBOLS: frozenset[str] = frozenset({
-    "RELIANCE.NS", "HDFCBANK.NS", "INFY.NS", "TCS.NS", "ICICIBANK.NS",
-    "SBIN.NS", "ITC.NS", "LT.NS", "SUNPHARMA.NS", "MARUTI.NS",
-})
+STARTER_10_SYMBOLS: frozenset[str] = frozenset(SYMBOLS)
 
 UNIVERSE_REGISTRY: tuple[InstrumentInfo, ...] = (
     # --- Starter 10 (ingested in Month 1 DB) ---
@@ -84,6 +83,13 @@ UNIVERSE_REGISTRY: tuple[InstrumentInfo, ...] = (
     InstrumentInfo("GRASIM.NS", "Grasim Industries", "Materials & Cement", "nifty_50"),
     InstrumentInfo("ADANIPORTS.NS", "Adani Ports & SEZ", "Industrials & Infra", "nifty_50"),
     InstrumentInfo("BEL.NS", "Bharat Electronics", "Industrials & Infra", "nifty_50"),
+)
+
+# Configured symbols that have no hand-written entry still appear (e.g. Nifty 500).
+UNIVERSE_REGISTRY += tuple(
+    InstrumentInfo(s, s.removesuffix(".NS"), "Unclassified", "configured", in_starter_db=True)
+    for s in SYMBOLS
+    if s not in {i.symbol for i in UNIVERSE_REGISTRY}
 )
 
 _BY_SYMBOL: dict[str, InstrumentInfo] = {i.symbol: i for i in UNIVERSE_REGISTRY}

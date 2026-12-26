@@ -18,10 +18,20 @@ from marketpulse.universe import SYMBOLS
 
 def main(period: str = "5y") -> None:
     con = connect()
+    failed = []
     for sym in SYMBOLS:
-        df = get_daily_prices(sym, period=period)
-        inserted, quarantined = load_symbol(con, sym, df)
+        try:
+            df = get_daily_prices(sym, period=period)
+            if df.empty:
+                raise ValueError("no data returned")
+            inserted, quarantined = load_symbol(con, sym, df)
+        except Exception as exc:  # one bad symbol must not stop the rest
+            con.rollback()
+            failed.append(sym)
+            print(f"{sym}: skipped ({exc})")
+            continue
         print(f"{sym}: {inserted} inserted, {quarantined} quarantined")
+    print(f"Done: {len(SYMBOLS) - len(failed)} loaded, {len(failed)} skipped {failed}")
 
 
 if __name__ == "__main__":

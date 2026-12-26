@@ -309,7 +309,7 @@ def create_app(
     @app.get("/api/v1/feeds/quotes", tags=["feeds"])
     async def feed_quotes(
         symbols: str = Query(
-            default=",".join(sorted(STARTER_10_SYMBOLS)),
+            default=",".join(sorted(STARTER_10_SYMBOLS)[:20]),
             description="Comma-separated ticker list",
         ),
         feed: MarketFeedProvider = Depends(_get_feed),

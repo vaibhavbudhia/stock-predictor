@@ -320,6 +320,14 @@ class MarketPulseService:
         inf_frame = build_inference_frame(prices)
         inf_by_sym = {str(r["symbol"]): r for _, r in inf_frame.iterrows()}
 
+        # Score every stock in one model call; one call per stock is far too slow for 500
+        proba_by_sym = {}
+        scorable = [s for s in requested if s in inf_by_sym]
+        if scorable:
+            X_all = pd.DataFrame([inf_by_sym[s][feature_cols].to_dict() for s in scorable]).astype(float)
+            cal_all = bundle["calibrator"].transform(predict_proba(bundle["model"], X_all))
+            proba_by_sym = dict(zip(scorable, cal_all))
+
         results: list[PredictionContract] = []
         for sym in requested:
             st = status_map.get(sym)
@@ -329,9 +337,7 @@ class MarketPulseService:
                 results.append(self._unavailable_prediction(sym, timeframe, bundle, reason, now_ist, expected_date))
                 continue
 
-            X = pd.DataFrame([row[feature_cols].to_dict()])
-            raw_proba = predict_proba(bundle["model"], X)
-            cal_proba = normalize_proba(bundle["calibrator"].transform(raw_proba)[0])
+            cal_proba = normalize_proba(proba_by_sym[sym])
 
             signal, sig_reason, pred_cls, unc = decide_signal(
                 cal_proba,

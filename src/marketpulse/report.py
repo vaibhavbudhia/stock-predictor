@@ -2,8 +2,7 @@ import pandas as pd
 from marketpulse.fetch import get_daily_prices
 from marketpulse.validate import validate_daily, warnings_daily
 
-SYMBOLS = ["RELIANCE.NS", "HDFCBANK.NS", "INFY.NS", "TCS.NS", "ICICIBANK.NS",
-           "SBIN.NS", "ITC.NS", "LT.NS", "SUNPHARMA.NS", "MARUTI.NS"]
+from marketpulse.universe import SYMBOLS
 
 rows = []
 for sym in SYMBOLS:

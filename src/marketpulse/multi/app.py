@@ -32,6 +32,21 @@ def start_update(wait):
         threading.Thread(target=update, daemon=True).start()
 
 
+def keep_daily_prices_current():
+    from marketpulse.multi.daily import update_daily_prices
+    while True:
+        try:
+            updated, failed = update_daily_prices()
+            print(f"daily prices: {len(updated)} updated, {len(failed)} failed")
+        except Exception as exc:
+            print("daily update failed:", exc)
+        time.sleep(3600)
+
+
+if os.environ.get("MARKETPULSE_DSN"):
+    threading.Thread(target=keep_daily_prices_current, daemon=True).start()
+
+
 @app.post("/api/v1/multi/refresh")
 def multi_refresh():
     start_update(60)
@@ -49,3 +64,18 @@ def multi_signals():
                 cell["signal"] = "Stale"
     state["refreshing"] = busy.locked()
     return state
+
+
+@app.get("/api/v1/multi/stock/{symbol}")
+def multi_stock(symbol: str):
+    """All four timeframes for one stock."""
+    sym = symbol.strip().upper()
+    if not sym.endswith(".NS"):
+        sym += ".NS"
+    state = multi_signals()
+    frames = {}
+    for tf, cells in state["signals"].items():
+        if sym in cells:
+            frames[tf] = {**cells[sym], "report": state["timeframes"].get(tf)}
+    return {"symbol": sym, "updated": state["updated"], "source": state.get("source"),
+            "refreshing": state["refreshing"], "timeframes": frames}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { api } from "../api/client";
 import type { ExplanationResponse, PredictionContract } from "../types/api";
 import { DataStatusBadge, SignalBadge } from "../components/SignalBadge";
@@ -8,11 +8,69 @@ import { ExplanationChart } from "../components/ExplanationChart";
 import { ErrorCard, LoadingCard } from "../components/StatusBanner";
 
 const TIMEFRAMES = [
-  { id: "5m", label: "5 min", enabled: false },
-  { id: "15m", label: "15 min", enabled: false },
-  { id: "1h", label: "1 hour", enabled: false },
+  { id: "5m", label: "5 min", enabled: true },
+  { id: "15m", label: "15 min", enabled: true },
+  { id: "1h", label: "1 hour", enabled: true },
   { id: "1d", label: "1 day", enabled: true },
 ];
+
+type IntradayCell = {
+  signal: string;
+  confidence: number;
+  candle: string;
+  probs?: number[];
+  report?: { accuracy: number; baseline: number };
+};
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+
+function IntradayPanel({ symbol, timeframe }: { symbol: string; timeframe: string }) {
+  const [cell, setCell] = useState<IntradayCell | null>(null);
+  const [message, setMessage] = useState("Loading…");
+
+  useEffect(() => {
+    let cancelled = false;
+    setCell(null);
+    setMessage("Loading…");
+    const load = () =>
+      fetch(`${API_BASE}/api/v1/multi/stock/${encodeURIComponent(symbol)}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => {
+          if (cancelled) return;
+          const next: IntradayCell | undefined = d.timeframes[timeframe];
+          setCell(next ?? null);
+          setMessage(
+            next ? "" : d.refreshing ? "Signals are being calculated. This can take a few minutes." : "No data for this stock."
+          );
+        })
+        .catch(() => !cancelled && setMessage("Could not reach the signals API (run marketpulse.multi.app)."));
+    load();
+    const id = window.setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [symbol, timeframe]);
+
+  if (!cell) return <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-xs">{message}</div>;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-xs">
+      <div className="text-lg font-bold text-white">{cell.signal}</div>
+      {cell.signal === "Stale" && (
+        <p className="text-amber-300">The last candle is old (market closed or feed delayed), so this is not a current signal.</p>
+      )}
+      {cell.probs && (
+        <ProbabilityBar probs={{ down: cell.probs[0], sideways: cell.probs[1], up: cell.probs[2] }} />
+      )}
+      <p className="text-slate-400">Based on the {timeframe} candle starting {cell.candle} IST.</p>
+      {cell.report && (
+        <p className="text-slate-400">
+          Test accuracy {(cell.report.accuracy * 100).toFixed(1)}%, simple guess {(cell.report.baseline * 100).toFixed(1)}%.
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function StockDetailPage({
   symbol,
@@ -134,29 +192,15 @@ export function StockDetailPage({
             className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               timeframe === tf.id
                 ? "bg-sky-600 text-white"
-                : tf.enabled
-                  ? "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                  : "bg-slate-800/50 text-slate-500 hover:bg-slate-800"
+                : "bg-slate-800 text-slate-200 hover:bg-slate-700"
             }`}
           >
-            {tf.label} {!tf.enabled && "• pending data"}
+            {tf.label}
           </button>
         ))}
       </div>
 
-      {timeframe !== "1d" && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-950/25 p-5 text-xs text-amber-100">
-          <div className="flex items-center gap-2 font-semibold text-amber-300">
-            <Info className="h-4 w-4" />
-            Intraday horizon ({timeframe}) is intentionally gated
-          </div>
-          <p className="mt-1.5 leading-relaxed">
-            Yahoo Finance only retains ~1 week of 1-minute history, which cannot support honest
-            walk-forward training for 5m / 15m / 1h models. Once a licensed intraday feed is
-            connected (Month 5), this selector will serve those horizon-specific models directly.
-          </p>
-        </div>
-      )}
+      {timeframe !== "1d" && <IntradayPanel symbol={symbol} timeframe={timeframe} />}
 
       {timeframe === "1d" && loading && <LoadingCard label={`Loading ${symbol} forecast and feature attributions...`} />}
       {timeframe === "1d" && !loading && error && <ErrorCard title={`Could not load ${symbol}`} message={error} />}
