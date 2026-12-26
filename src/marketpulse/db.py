@@ -1,7 +1,9 @@
+import os
 import psycopg
 from marketpulse.candles import make_candles
 
-DSN = "host=localhost port=5432 dbname=marketpulse user=postgres password=devpassword"
+DEFAULT_DSN = "host=localhost port=5432 dbname=marketpulse user=postgres password=devpassword"
+DSN = os.environ.get("MARKETPULSE_DSN", DEFAULT_DSN)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS daily_prices (

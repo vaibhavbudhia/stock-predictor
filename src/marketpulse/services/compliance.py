@@ -28,7 +28,7 @@ def evaluate_beta_readiness(
             "area": "Data quality",
             "status": "ready" if len(in_db_symbols) > 0 else "partial",
             "evidence": f"{len(in_db_symbols)} symbol(s) monitored with quarantine & freshness gates (18:00 IST cutoff).",
-            "next_step": "Add 2027 NSE holidays to nse_calendar.py and externalize dev DSN in db.py:4.",
+            "next_step": "Keep nse_calendar.py updated annually (2026–2027 loaded) and set MARKETPULSE_DSN in production.",
         },
         {
             "area": "Coverage",

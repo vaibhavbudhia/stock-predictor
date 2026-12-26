@@ -7,3 +7,5 @@ reports/
 frontend/node_modules/
 frontend/dist/
 *.local
+.vscode/
+deploy/.env

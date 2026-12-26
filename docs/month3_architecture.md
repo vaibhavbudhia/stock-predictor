@@ -60,10 +60,10 @@ Month 3 `services/backtest.py`
 `reports/month3/bt_<timestamp>.{json,md}`  ──►  served by `GET /api/v1/backtests`
 ```
 
-## Known Month 1/2 Findings Noted (Not Mutated)
+## Known Month 1/2 Findings Noted
 
-1. **`src/marketpulse/db.py` line 69**: `18 * 6` (1:48 AM) instead of `18 * 60` (6:00 PM IST). Month 3's `services/freshness.py` implements the proper 18:00 IST cutoff independently.
+1. **`src/marketpulse/db.py` line 69**: *(Fixed)* previously had `18 * 6` (1:48 AM); now uses `18 * 60` (6:00 PM IST). Month 3's `services/freshness.py` also implements the 18:00 IST cutoff independently.
 2. **`src/marketpulse/fresh_check.py`**: executes SQL on import. Month 3 does not import it; instead it reuses `nse_calendar.HOLIDAYS`.
-3. **Hardcoded `devpassword`**: Month 3 reads `MARKETPULSE_DSN` from environment variables via `ServiceSettings.from_env()`.
+3. **Hardcoded `devpassword`**: *(Fixed)* `db.py` now reads `MARKETPULSE_DSN` (with local dev fallback), matching Month 3's `ServiceSettings.from_env()`.
 4. **Month 2 verdict**: Latest saved `xgboost` and `random_forest` bundles (`20261222T141405Z`) have verdict `NO EDGE`. Month 3 surfaces `model_verdict`, sets `research_only: true`, and supports an optional strict `require_edge_verdict=True` gate.
-5. **Holiday calendar coverage**: `nse_calendar.HOLIDAYS` currently covers Dec 2025 – Nov 2026 and needs 2027 NSE holidays added before live use.
+5. **Holiday calendar coverage**: *(Updated)* `nse_calendar.HOLIDAYS` now covers Dec 2025 – Dec 2027 NSE equity weekday holidays.
