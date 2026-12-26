@@ -6,6 +6,7 @@ import { useAuth } from "./hooks/useAuth";
 import { useLiveStream } from "./hooks/useLiveStream";
 import { AuthModal } from "./components/AuthModal";
 import { Layout, type NavTab } from "./components/Layout";
+import { MultiPage } from "./pages/MultiPage";
 import { ScannerPage } from "./pages/ScannerPage";
 import { StockDetailPage } from "./pages/StockDetailPage";
 import { LiveMonitorPage } from "./pages/LiveMonitorPage";
@@ -17,7 +18,7 @@ import { PerformancePage } from "./pages/PerformancePage";
 import { DataStatusPage } from "./pages/DataStatusPage";
 
 export function App() {
-  const [tab, setTab] = useState<NavTab>("scanner");
+  const [tab, setTab] = useState<NavTab>("multi");
   const [selectedSymbol, setSelectedSymbol] = useState("RELIANCE.NS");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -79,6 +80,7 @@ export function App() {
       onOpenAuth={() => setAuthOpen(true)}
       onLogout={auth.logout}
     >
+      {tab === "multi" && <MultiPage />}
       {tab === "scanner" && (
         <ScannerPage
           watchlist={activeWatchlist}

@@ -19,6 +19,7 @@ import type { StreamStatus } from "../hooks/useLiveStream";
 import type { AuthUser } from "../types/m5";
 
 export type NavTab =
+  | "multi"
   | "scanner"
   | "stock"
   | "live"
@@ -30,6 +31,7 @@ export type NavTab =
   | "ops";
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Activity }> = [
+  { id: "multi", label: "Nifty 500 Live", icon: Activity },
   { id: "scanner", label: "Scanner", icon: Activity },
   { id: "stock", label: "Stock & XAI", icon: LineChart },
   { id: "live", label: "Live & Alerts", icon: Radio },
