@@ -1,0 +1,97 @@
+{
+  "status": "research",
+  "verdict": "NO EDGE (does not beat the simple baseline)",
+  "feature_version": "f1",
+  "label_version": "l1",
+  "label_config": {
+    "horizon": 1,
+    "mode": "vol_scaled",
+    "fixed_threshold": 0.005,
+    "vol_window": 20,
+    "vol_multiplier": 0.5,
+    "min_threshold": 0.002
+  },
+  "split": {
+    "train_start": "2022-03-17",
+    "train_end": "2025-01-22",
+    "val_start": "2025-01-24",
+    "val_end": "2026-01-02",
+    "test_start": "2026-01-06",
+    "test_end": "2026-12-21",
+    "purge_days": 1,
+    "n_dates": 1175
+  },
+  "dataset_fingerprint": "cbe93cc44dac36e8",
+  "seed": 42,
+  "calibration": "sigmoid",
+  "holdout_test_metrics_calibrated": {
+    "n": 2350,
+    "accuracy": 0.43319148936170215,
+    "balanced_accuracy": 0.3337283232523243,
+    "macro_f1": 0.20366091485842652,
+    "log_loss": 1.070952493802863,
+    "brier": 0.6470726979028585,
+    "ece": 0.04134112698938448,
+    "per_class": {
+      "down": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "sideways": {
+        "precision": 0.43381725021349277,
+        "recall": 0.9980353634577603,
+        "f1": 0.6047619047619047
+      },
+      "up": {
+        "precision": 0.25,
+        "recall": 0.0031496062992125984,
+        "f1": 0.006220839813374806
+      }
+    },
+    "confusion_matrix": [
+      [
+        0,
+        693,
+        4
+      ],
+      [
+        0,
+        1016,
+        2
+      ],
+      [
+        0,
+        633,
+        2
+      ]
+    ]
+  },
+  "model_name": "random_forest",
+  "version": "20261222T141405Z",
+  "feature_columns": [
+    "ret_1",
+    "ret_2",
+    "ret_3",
+    "ret_5",
+    "ret_10",
+    "ret_20",
+    "sma_ratio_5",
+    "sma_ratio_20",
+    "sma_ratio_50",
+    "rsi_14",
+    "macd_hist_pct",
+    "vol_20",
+    "atr_pct_14",
+    "range_pct",
+    "gap_pct",
+    "vol_ratio_20",
+    "dist_high_60",
+    "mkt_ret_1",
+    "mkt_ret_5",
+    "mkt_vol_20",
+    "breadth_1",
+    "rel_ret_5"
+  ],
+  "created_utc": "2026-12-22T14:14:06.290511+00:00"
+}
