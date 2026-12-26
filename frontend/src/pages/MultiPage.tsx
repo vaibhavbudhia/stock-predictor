@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 type Cell = { signal: string; confidence: number; candle: string };
 type Data = {
   updated: string | null;
+  refreshing?: boolean;
+  source?: string;
   timeframes: Record<string, { accuracy: number; baseline: number }>;
   signals: Record<string, Record<string, Cell>>;
 };
@@ -14,6 +16,17 @@ export function MultiPage() {
   const [data, setData] = useState<Data | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState(false);
+  const [asked, setAsked] = useState(0);
+  const [note, setNote] = useState("");
+
+  const refresh = () =>
+    fetch(`${BASE}/api/v1/multi/refresh`, { method: "POST" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((r) => {
+        setNote(r.refreshing ? "" : "Just refreshed. Try again in a minute.");
+        setAsked((n) => n + 1);
+      })
+      .catch(() => setNote("Refresh failed. Try again."));
 
   useEffect(() => {
     const load = () =>
@@ -22,13 +35,18 @@ export function MultiPage() {
         .then((d) => { setData(d); setError(false); })
         .catch(() => setError(true));
     load();
-    const id = window.setInterval(load, 30_000);
+    const id = window.setInterval(load, 15_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [asked]);
 
   if (error && !data) return <p>Could not reach the API. Start marketpulse.multi.app.</p>;
   if (!data) return <p>Loading signals…</p>;
-  if (!data.updated) return <p>No signals yet. Run the train command, then the run command.</p>;
+  if (!data.updated) return (
+    <div className="space-y-3">
+      <p>{data.refreshing ? "Fetching signals. This can take a few minutes." : "No signals yet."}</p>
+      <button onClick={refresh} className="rounded bg-sky-600 px-4 py-2 text-sm font-semibold">Refresh now</button>
+    </div>
+  );
 
   const symbols = [...new Set(TFS.flatMap((t) => Object.keys(data.signals[t] ?? {})))]
     .filter((s) => s.includes(query.toUpperCase()))
@@ -38,9 +56,17 @@ export function MultiPage() {
     <section className="space-y-3">
       <h2 className="text-xl font-bold">Nifty 500 signals</h2>
       <p className="text-sm text-slate-400">
-        Updated {data.updated} IST. Free delayed data. Research only, not investment advice.
+        Updated {data.updated} IST.{data.refreshing && " Refreshing now."} Data: {data.source ?? "Yahoo (delayed)"}.
         {error && " Connection lost, showing the last result."}
       </p>
+      <button
+        onClick={refresh}
+        disabled={data.refreshing}
+        className="rounded bg-sky-600 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+      >
+        {data.refreshing ? "Refreshing…" : "Refresh now"}
+      </button>
+      {note && <p role="status" className="text-sm text-slate-400">{note}</p>}
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}

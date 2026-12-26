@@ -33,24 +33,31 @@ def db(sql, args=()):
         return cur.fetchone() if cur.description else None
 
 
-def publish(state):
+def save(key, name, value):
+    """Keep a small JSON value in Neon, or in a local file without a database."""
     if os.environ.get("MARKETPULSE_DSN"):
-        db("INSERT INTO multi_signals VALUES (1, %s) "
-           "ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", (json.dumps(state),))
+        db("INSERT INTO multi_signals VALUES (%s, %s) "
+           "ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", (key, json.dumps(value)))
     else:
-        tmp = OUT / "signals.tmp"
-        tmp.write_text(json.dumps(state))
-        tmp.replace(OUT / "signals.json")
+        tmp = OUT / (name + ".tmp")
+        tmp.write_text(json.dumps(value))
+        tmp.replace(OUT / name)
+
+
+def load(key, name):
+    if os.environ.get("MARKETPULSE_DSN"):
+        row = db("SELECT payload FROM multi_signals WHERE id = %s", (key,))
+        return json.loads(row[0]) if row else None
+    path = OUT / name
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def publish(state):
+    save(1, "signals.json", state)
 
 
 def latest():
-    if os.environ.get("MARKETPULSE_DSN"):
-        row = db("SELECT payload FROM multi_signals WHERE id = 1")
-        text = row[0] if row else None
-    else:
-        path = OUT / "signals.json"
-        text = path.read_text() if path.exists() else None
-    return json.loads(text) if text else {"updated": None, "timeframes": {}, "signals": {}}
+    return load(1, "signals.json") or {"updated": None, "timeframes": {}, "signals": {}}
 
 
 def symbols():
@@ -79,6 +86,11 @@ def completed(df, tf, now):
 
 
 def download(tf, period, syms):
+    """Zerodha if you have logged in today, otherwise free Yahoo data."""
+    from marketpulse.multi import kite
+    token = kite.today_token()
+    if token:
+        return kite.download(tf, period, syms, token)
     import yfinance as yf
     parts = []
     for i in range(0, len(syms), 50):
@@ -130,16 +142,20 @@ def train_one(tf, prices):
     return {"model": model, "calibrator": calib, "report": report}
 
 
+def too_old(tf, when, now):
+    # allow for candle length plus the free feed's delay
+    limit = pd.Timedelta(days=4) if tf == "1d" else pd.Timedelta(minutes=2 * TF[tf][0] + 20)
+    return now - when > limit
+
+
 def predict(tf, bundle, prices, now):
     feat = build_features(prices).dropna(subset=FEATURE_COLUMNS)
     last = feat.groupby("symbol").tail(1)
     proba = bundle["calibrator"].transform(bundle["model"].predict_proba(last[FEATURE_COLUMNS]))
-    # allow for candle length plus the free feed's delay
-    limit = pd.Timedelta(days=4) if tf == "1d" else pd.Timedelta(minutes=2 * TF[tf][0] + 20)
     out = {}
     for sym, when, p in zip(last["symbol"], last["date"], proba):
         top, second = np.sort(p)[::-1][:2]
-        if now - when > limit:
+        if too_old(tf, when, now):
             signal = "Stale"
         elif top < .45 or top - second < .05:
             signal = "No signal"
@@ -150,6 +166,8 @@ def predict(tf, bundle, prices, now):
 
 
 def refresh(syms, state):
+    from marketpulse.multi import kite
+    state["source"] = "Zerodha" if kite.today_token() else "Yahoo (delayed)"
     for tf in TF:
         path = OUT / f"{tf}.joblib"
         if not path.exists():
@@ -161,8 +179,8 @@ def refresh(syms, state):
         except Exception as exc:  # one failed timeframe must not stop the rest
             print(tf, "failed:", exc)
             state["signals"].pop(tf, None)
-    state["updated"] = str(now_ist())[:19]
-    publish(state)
+        state["updated"] = str(now_ist())[:19]
+        publish(state)  # show each timeframe as soon as it is ready
 
 
 def main():
