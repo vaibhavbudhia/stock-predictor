@@ -18,11 +18,16 @@ CREATE TABLE IF NOT EXISTS daily_prices (
     PRIMARY KEY (symbol, trade_date)
 );
 
-SELECT create_hypertable(
-    'daily_prices', 'trade_date',
-    chunk_time_interval => INTERVAL '1 year',
-    if_not_exists => TRUE
-);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+        PERFORM create_hypertable(
+            'daily_prices', 'trade_date',
+            chunk_time_interval => INTERVAL '1 year',
+            if_not_exists => TRUE
+        );
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS quarantine (
     symbol TEXT NOT NULL,
@@ -51,11 +56,16 @@ CREATE TABLE IF NOT EXISTS candles (
     PRIMARY KEY (symbol, timeframe, ts)
 );
 
-SELECT create_hypertable(
-    'candles', 'ts',
-    chunk_time_interval => INTERVAL '7 days',
-    if_not_exists => TRUE
-);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+        PERFORM create_hypertable(
+            'candles', 'ts',
+            chunk_time_interval => INTERVAL '7 days',
+            if_not_exists => TRUE
+        );
+    END IF;
+END $$;
 """
 
 def connect():

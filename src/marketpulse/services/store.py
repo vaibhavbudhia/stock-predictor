@@ -55,11 +55,16 @@ CREATE TABLE IF NOT EXISTS predictions (
     PRIMARY KEY (prediction_id, prediction_timestamp)
 );
 
-SELECT create_hypertable(
-    'predictions', 'prediction_timestamp',
-    chunk_time_interval => INTERVAL '30 days',
-    if_not_exists => TRUE
-);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+        PERFORM create_hypertable(
+            'predictions', 'prediction_timestamp',
+            chunk_time_interval => INTERVAL '30 days',
+            if_not_exists => TRUE
+        );
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_predictions_lookup
     ON predictions (instrument_id, target_date, model_version);
