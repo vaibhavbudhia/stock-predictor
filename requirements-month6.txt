@@ -1,0 +1,9 @@
+# Month 6 Production Candidate — ZERO mandatory new packages!
+# Paper trading reuses Month 3 COST_PRESETS + existing psycopg.
+# Prometheus /metrics exposition, sliding-window rate limiting, security audit,
+# drift monitoring, and compliance readiness all use Python stdlib.
+#
+# Optional production / load-test tooling (install only when needed):
+# locust>=2.32
+# sentry-sdk[fastapi]>=2.18
+# prometheus-client>=0.21

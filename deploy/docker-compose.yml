@@ -1,0 +1,62 @@
+# Month 6 Production-Candidate Beta Stack (Blueprint §4 & §8)
+# Start: docker compose -f deploy/docker-compose.yml up --build
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_DB: marketpulse
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+    ports:
+      - "5432:5432"
+    volumes:
+      - mp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d marketpulse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    environment:
+      MARKETPULSE_DSN: host=timescaledb port=5432 dbname=marketpulse user=postgres password=${POSTGRES_PASSWORD:-devpassword}
+      MARKETPULSE_JWT_SECRET: ${MARKETPULSE_JWT_SECRET:?Set MARKETPULSE_JWT_SECRET before starting}
+      MARKETPULSE_FEED_PROVIDER: ${MARKETPULSE_FEED_PROVIDER:-simulated}
+      MARKETPULSE_CORS_ORIGINS: ${MARKETPULSE_CORS_ORIGINS:-http://localhost:8080}
+      MARKETPULSE_RATE_LIMIT_RPM: ${MARKETPULSE_RATE_LIMIT_RPM:-120}
+      MARKETPULSE_ENABLE_SCHEDULER: ${MARKETPULSE_ENABLE_SCHEDULER:-1}
+    ports:
+      - "8000:8000"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+  # Optional observability profile: docker compose --profile obs up
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["obs"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    profiles: ["obs"]
+    ports:
+      - "3000:3000"
+
+volumes:
+  mp_pgdata:

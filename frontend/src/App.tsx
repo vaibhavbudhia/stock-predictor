@@ -10,6 +10,8 @@ import { ScannerPage } from "./pages/ScannerPage";
 import { StockDetailPage } from "./pages/StockDetailPage";
 import { LiveMonitorPage } from "./pages/LiveMonitorPage";
 import { UniversePage } from "./pages/UniversePage";
+import { PaperTradingPage } from "./pages/PaperTradingPage";
+import { ReadinessPage } from "./pages/ReadinessPage";
 import { PredictionLogPage } from "./pages/PredictionLogPage";
 import { PerformancePage } from "./pages/PerformancePage";
 import { DataStatusPage } from "./pages/DataStatusPage";
@@ -108,9 +110,17 @@ export function App() {
           onSelectStock={openStock}
         />
       )}
+      {tab === "paper" && (
+        <PaperTradingPage
+          token={auth.token}
+          isAuthenticated={auth.isAuthenticated}
+          onOpenAuth={() => setAuthOpen(true)}
+        />
+      )}
       {tab === "log" && <PredictionLogPage onSelectStock={openStock} />}
       {tab === "performance" && <PerformancePage />}
       {tab === "data" && <DataStatusPage />}
+      {tab === "ops" && <ReadinessPage />}
 
       <AuthModal
         open={authOpen}

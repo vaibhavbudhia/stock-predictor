@@ -1,0 +1,6 @@
+# Base Month 1 dependencies (required for clean container builds)
+pandas>=2.2
+numpy>=1.26
+psycopg[binary]>=3.2
+yfinance>=0.2.40
+pytest>=8.0

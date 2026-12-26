@@ -10,7 +10,9 @@ import {
   LogOut,
   Radio,
   ShieldAlert,
+  ShieldCheck,
   User,
+  Wallet,
 } from "lucide-react";
 import type { HealthResponse } from "../types/api";
 import type { StreamStatus } from "../hooks/useLiveStream";
@@ -21,18 +23,22 @@ export type NavTab =
   | "stock"
   | "live"
   | "universe"
+  | "paper"
   | "log"
   | "performance"
-  | "data";
+  | "data"
+  | "ops";
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Activity }> = [
   { id: "scanner", label: "Scanner", icon: Activity },
   { id: "stock", label: "Stock & XAI", icon: LineChart },
   { id: "live", label: "Live & Alerts", icon: Radio },
   { id: "universe", label: "Universe (50)", icon: Globe },
+  { id: "paper", label: "Paper Trade", icon: Wallet },
   { id: "log", label: "Prediction Log", icon: History },
   { id: "performance", label: "Performance & Backtests", icon: BarChart3 },
   { id: "data", label: "Data & Models", icon: Database },
+  { id: "ops", label: "Ops & Beta", icon: ShieldCheck },
 ];
 
 export function Layout({
@@ -74,7 +80,7 @@ export function Layout({
             <div>
               <h1 className="text-base font-bold tracking-tight text-white">MarketPulse AI</h1>
               <p className="text-[11px] text-slate-400">
-                Research &amp; decision-support • Month 5 Live Integration
+                Research &amp; decision-support • Month 6 Production Candidate
               </p>
             </div>
           </div>
