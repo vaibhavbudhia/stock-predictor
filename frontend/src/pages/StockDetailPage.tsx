@@ -14,64 +14,6 @@ const TIMEFRAMES = [
   { id: "1d", label: "1 day", enabled: true },
 ];
 
-type IntradayCell = {
-  signal: string;
-  confidence: number;
-  candle: string;
-  probs?: number[];
-  report?: { accuracy: number; baseline: number };
-};
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
-
-function IntradayPanel({ symbol, timeframe }: { symbol: string; timeframe: string }) {
-  const [cell, setCell] = useState<IntradayCell | null>(null);
-  const [message, setMessage] = useState("Loading…");
-
-  useEffect(() => {
-    let cancelled = false;
-    setCell(null);
-    setMessage("Loading…");
-    const load = () =>
-      fetch(`${API_BASE}/api/v1/multi/stock/${encodeURIComponent(symbol)}`)
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((d) => {
-          if (cancelled) return;
-          const next: IntradayCell | undefined = d.timeframes[timeframe];
-          setCell(next ?? null);
-          setMessage(
-            next ? "" : d.refreshing ? "Signals are being calculated. This can take a few minutes." : "No data for this stock."
-          );
-        })
-        .catch(() => !cancelled && setMessage("Could not reach the signals API (run marketpulse.multi.app)."));
-    load();
-    const id = window.setInterval(load, 30_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [symbol, timeframe]);
-
-  if (!cell) return <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-xs">{message}</div>;
-
-  return (
-    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-xs">
-      <div className="text-lg font-bold text-white">{cell.signal}</div>
-      {cell.signal === "Stale" && (
-        <p className="text-amber-300">The last candle is old (market closed or feed delayed), so this is not a current signal.</p>
-      )}
-      {cell.probs && (
-        <ProbabilityBar probs={{ down: cell.probs[0], sideways: cell.probs[1], up: cell.probs[2] }} />
-      )}
-      <p className="text-slate-400">Based on the {timeframe} candle starting {cell.candle} IST.</p>
-      {cell.report && (
-        <p className="text-slate-400">
-          Test accuracy {(cell.report.accuracy * 100).toFixed(1)}%, simple guess {(cell.report.baseline * 100).toFixed(1)}%.
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function StockDetailPage({
   symbol,
   onBack,
@@ -81,7 +23,6 @@ export function StockDetailPage({
   onBack: () => void;
   onChangeSymbol: (s: string) => void;
 }) {
-  const [model, setModel] = useState("xgboost");
   const [timeframe, setTimeframe] = useState("1d");
   const [targetClass, setTargetClass] = useState<string>("");
   const [jumpText, setJumpText] = useState(symbol);
@@ -96,13 +37,12 @@ export function StockDetailPage({
   }, [symbol]);
 
   useEffect(() => {
-    if (timeframe !== "1d") return;
     let cancelled = false;
     setLoading(true);
     setError(null);
     Promise.all([
-      api.prediction(symbol, { model }),
-      api.explanation(symbol, { model, target_class: targetClass || undefined, top_k: 12 }),
+      api.prediction(symbol, { timeframe }),
+      api.explanation(symbol, { timeframe, target_class: targetClass || undefined, top_k: 12 }),
     ])
       .then(([p, e]) => {
         if (cancelled) return;
@@ -118,7 +58,7 @@ export function StockDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [symbol, model, timeframe, targetClass]);
+  }, [symbol, timeframe, targetClass]);
 
   return (
     <div className="space-y-5">
@@ -149,19 +89,12 @@ export function StockDetailPage({
             placeholder="Jump to ticker..."
             className="w-36 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
           />
-          <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
-          >
-            <option value="xgboost">xgboost</option>
-            <option value="random_forest">random_forest</option>
-          </select>
           <button
+            disabled={timeframe !== "1d"}
             onClick={async () => {
               setLogMsg("Logging...");
               try {
-                const res = await api.generatePredictions({ model, symbols: [symbol] });
+                const res = await api.generatePredictions({ symbols: [symbol] });
                 setLogMsg(
                   `Logged ${res.inserted_into_log} new record(s) for ${symbol} (checked ${res.count}).`
                 );
@@ -200,12 +133,10 @@ export function StockDetailPage({
         ))}
       </div>
 
-      {timeframe !== "1d" && <IntradayPanel symbol={symbol} timeframe={timeframe} />}
+      {loading && <LoadingCard label={`Loading ${symbol} forecast and feature attributions...`} />}
+      {!loading && error && <ErrorCard title={`Could not load ${symbol}`} message={error} />}
 
-      {timeframe === "1d" && loading && <LoadingCard label={`Loading ${symbol} forecast and feature attributions...`} />}
-      {timeframe === "1d" && !loading && error && <ErrorCard title={`Could not load ${symbol}`} message={error} />}
-
-      {timeframe === "1d" && !loading && !error && pred && (
+      {!loading && !error && pred && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {/* Left: Output contract */}
           <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-1">
@@ -259,7 +190,7 @@ export function StockDetailPage({
               <dd className="text-right font-mono text-slate-300">
                 {pred.feature_version} / {pred.label_version}
               </dd>
-              <dt className="text-slate-400">Month 2 verdict</dt>
+              <dt className="text-slate-400">Model test result</dt>
               <dd className="col-span-2 mt-1 rounded bg-slate-800 px-2 py-1 text-[10px] font-mono text-amber-300">
                 {pred.model_verdict}
               </dd>

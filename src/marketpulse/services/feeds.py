@@ -257,7 +257,7 @@ class YFinanceFeedProvider:
             "model_inference_enabled": False,
             "note": (
                 "Delayed yfinance research feed (not commercially licensed). "
-                "Intraday ML models remain gated until a licensed vendor feed is configured."
+                "Intraday signals are on the Scanner and Stock & XAI tabs."
             ),
             "bars": bars,
         }

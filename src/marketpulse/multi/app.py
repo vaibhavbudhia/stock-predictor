@@ -7,11 +7,26 @@ import pandas as pd
 
 from marketpulse.api.m6_app import create_app
 from marketpulse.multi import engine
+from marketpulse.multi.service import build_service
+from marketpulse.universe import SYMBOLS
 from marketpulse.services.freshness import is_trading_day
 
-app = create_app()
+app = create_app(service=build_service())
 busy = threading.Lock()
-last_try = 0.0
+
+
+def last_saved():
+    """When saved results are complete, a restart counts from then instead of refetching at once."""
+    try:
+        state = engine.latest()
+        if state["updated"] and set(engine.TF) <= set(state["signals"]):
+            return pd.Timestamp(state["updated"], tz="Asia/Kolkata").timestamp()
+    except Exception as exc:
+        print("could not read saved signals:", exc)
+    return 0.0
+
+
+last_try = last_saved()
 
 
 def update():
@@ -19,7 +34,9 @@ def update():
     try:
         limit = int(os.environ.get("MULTI_LIMIT", "0")) or None
         engine.OUT.mkdir(parents=True, exist_ok=True)
-        engine.refresh(engine.symbols()[:limit], engine.latest())
+        syms = engine.symbols()[:limit]
+        syms += [s for s in SYMBOLS if s not in syms]  # the demo stocks are always included
+        engine.refresh(syms, engine.latest())
     except Exception as exc:
         print("refresh failed:", exc)
     finally:
@@ -55,6 +72,15 @@ def keep_daily_prices_current():
 
 if os.environ.get("MARKETPULSE_DSN"):
     threading.Thread(target=keep_daily_prices_current, daemon=True).start()
+
+
+def keep_signals_current():
+    while True:  # other tabs depend on the refresh, even if the Nifty 500 tab is never opened
+        start_update(auto_wait())
+        time.sleep(60)
+
+
+threading.Thread(target=keep_signals_current, daemon=True).start()
 
 
 @app.post("/api/v1/multi/refresh")

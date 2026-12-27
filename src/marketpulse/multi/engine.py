@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 from xgboost import XGBClassifier
 
+from marketpulse.services.freshness import last_expected_trading_day
+from marketpulse.universe import SYMBOLS
 from marketpulse.ml.calibration import ProbabilityCalibrator
 from marketpulse.ml.config import LabelConfig
 from marketpulse.ml.features import FEATURE_COLUMNS, build_features
@@ -139,13 +141,14 @@ def train_one(tf, prices):
     common = int(tr["label"].mode()[0])
     report = {"test_rows": len(y), "accuracy": float((proba.argmax(1) == y).mean()),
               "baseline": float((y == common).mean())}
-    return {"model": model, "calibrator": calib, "report": report}
+    return {"model": model, "calibrator": calib, "report": report, "test_start": b}
 
 
 def too_old(tf, when, now):
+    if tf == "1d":  # compare trading days, so weekends and holidays don't count as delay
+        return when.date() < last_expected_trading_day(now)
     # allow for candle length plus the free feed's delay
-    limit = pd.Timedelta(days=4) if tf == "1d" else pd.Timedelta(minutes=2 * TF[tf][0] + 20)
-    return now - when > limit
+    return now - when > pd.Timedelta(minutes=2 * TF[tf][0] + 20)
 
 
 def predict(tf, bundle, prices, now):
@@ -163,6 +166,9 @@ def predict(tf, bundle, prices, now):
             signal = NAMES[int(p.argmax())]
         out[sym] = {"signal": signal, "confidence": round(float(top), 3), "candle": str(when),
                     "probs": [round(float(x), 3) for x in p]}
+    # keep the inputs for the demo stocks, so other tabs can explain these exact results
+    for _, row in last[last["symbol"].isin(SYMBOLS)].iterrows():
+        out[row["symbol"]]["features"] = {c: float(row[c]) for c in FEATURE_COLUMNS}
     return out
 
 

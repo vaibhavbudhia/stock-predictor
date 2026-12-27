@@ -15,8 +15,7 @@ export function ScannerPage({
   onToggleWatch: (symbol: string) => void;
   onSelectStock: (symbol: string) => void;
 }) {
-  const [model, setModel] = useState("xgboost");
-  const [availableModels, setAvailableModels] = useState<string[]>(["xgboost", "random_forest"]);
+  const [timeframe, setTimeframe] = useState("1d");
   const [sortBy, setSortBy] = useState<"score_desc" | "symbol_asc" | "exp_ret_desc">("score_desc");
   const [threshold, setThreshold] = useState(0.45);
   const [minMargin, setMinMargin] = useState(0.05);
@@ -29,24 +28,12 @@ export function ScannerPage({
   const [error, setError] = useState<string | null>(null);
   const [logMsg, setLogMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    api
-      .models()
-      .then((res) => {
-        const names = Array.from(new Set(res.models.map((m) => m.model_name)));
-        if (names.length > 0) setAvailableModels(names);
-      })
-      .catch(() => {
-        /* fallback list stays active */
-      });
-  }, []);
-
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await api.scanner({
-        model,
+        timeframe,
         abstain_threshold: threshold,
         min_margin: minMargin,
         allow_delayed: allowDelayed,
@@ -61,13 +48,12 @@ export function ScannerPage({
 
   useEffect(() => {
     void load();
-  }, [model, threshold, minMargin, allowDelayed]);
+  }, [timeframe, threshold, minMargin, allowDelayed]);
 
   const handleGenerateAndLog = async () => {
     setLogMsg("Logging...");
     try {
       const res = await api.generatePredictions({
-        model,
         abstain_threshold: threshold,
         min_margin: minMargin,
         allow_delayed: allowDelayed,
@@ -111,7 +97,9 @@ export function ScannerPage({
           </button>
           <button
             onClick={() => void handleGenerateAndLog()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            disabled={timeframe !== "1d"}
+            title={timeframe !== "1d" ? "Only 1-day predictions can be logged" : undefined}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
           >
             <Save className="h-3.5 w-3.5" /> Generate &amp; Log Snapshot
           </button>
@@ -127,15 +115,16 @@ export function ScannerPage({
       {/* Controls */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 md:grid-cols-7">
         <label className="text-xs text-slate-400">
-          Model
+          Timeframe
           <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
+            value={timeframe}
+            onChange={(e) => setTimeframe(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
           >
-            {availableModels.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
+            <option value="5m">5 min</option>
+            <option value="15m">15 min</option>
+            <option value="1h">1 hour</option>
+            <option value="1d">1 day</option>
           </select>
         </label>
 

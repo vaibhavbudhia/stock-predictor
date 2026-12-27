@@ -130,6 +130,14 @@ def _compute_contributions(
     return _local_perturbation(model, X, ref_means, target_idx)
 
 
+def _label(col: str, timeframe: str) -> str:
+    text = FEATURE_LABELS.get(col, col)
+    if timeframe == "1d":
+        return text
+    text = {"range_pct": "Candle range (%)", "gap_pct": "Gap from last close (%)"}.get(col, text)
+    return text.replace("-day", "-candle")
+
+
 def explain_symbol(
     svc: MarketPulseService,
     symbol: str,
@@ -138,26 +146,34 @@ def explain_symbol(
     version: str | None = None,
     target_class: str | None = None,
     top_k: int = 10,
+    timeframe: str = "1d",
 ) -> dict[str, Any]:
     """Return structured feature attributions for `symbol`'s latest trading day."""
     sym = symbol.upper()
-    bundle = svc.load_bundle(model_name, version)
-    meta = bundle["metadata"]
-    feature_cols: list[str] = list(meta["feature_columns"])
-    mv = f"{meta['model_name']}:{meta['version']}"
+    if hasattr(svc, "explain_inputs"):  # Nifty 500 models: explain the saved signal
+        bundle, row, ref_means = svc.explain_inputs(sym, timeframe)
+        meta = bundle["metadata"]
+        feature_cols: list[str] = list(meta["feature_columns"])
+        mv = f"{meta['model_name']}:{meta['version']}"
+        X = pd.DataFrame([row[feature_cols].to_dict()]).astype(float)
+    else:
+        bundle = svc.load_bundle(model_name, version)
+        meta = bundle["metadata"]
+        feature_cols: list[str] = list(meta["feature_columns"])
+        mv = f"{meta['model_name']}:{meta['version']}"
 
-    prices = svc._load_clean_prices()
-    if prices.empty:
-        raise FileNotFoundError("No price history available to explain.")
+        prices = svc._load_clean_prices()
+        if prices.empty:
+            raise FileNotFoundError("No price history available to explain.")
 
-    # Full-universe context required for market-context features
-    inf_frame = build_inference_frame(prices)
-    matches = inf_frame[inf_frame["symbol"] == sym]
-    if matches.empty:
-        raise FileNotFoundError(f"No feature row available for symbol '{sym}'.")
-    row = matches.iloc[0]
-    X = pd.DataFrame([row[feature_cols].to_dict()])
-    ref_means = inf_frame[feature_cols].mean(numeric_only=True)
+        # Full-universe context required for market-context features
+        inf_frame = build_inference_frame(prices)
+        matches = inf_frame[inf_frame["symbol"] == sym]
+        if matches.empty:
+            raise FileNotFoundError(f"No feature row available for symbol '{sym}'.")
+        row = matches.iloc[0]
+        X = pd.DataFrame([row[feature_cols].to_dict()])
+        ref_means = inf_frame[feature_cols].mean(numeric_only=True)
 
     raw_p = predict_proba(bundle["model"], X)
     cal_p = bundle["calibrator"].transform(raw_p)[0]
@@ -177,7 +193,7 @@ def explain_symbol(
     for col, val, eff in zip(feature_cols, X.iloc[0].to_numpy(dtype=float), contribs):
         items.append({
             "feature": col,
-            "label": FEATURE_LABELS.get(col, col),
+            "label": _label(col, timeframe),
             "value": round(float(val), 6) if math.isfinite(float(val)) else None,
             "contribution": round(float(eff), 6),
             "direction": "supports" if eff > 0 else ("opposes" if eff < 0 else "neutral"),

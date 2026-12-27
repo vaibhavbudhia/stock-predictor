@@ -54,6 +54,7 @@ def create_app(service: MarketPulseService | None = None) -> FastAPI:
     @app.get("/api/v1/explanations/{symbol}", tags=["explanations"])
     def get_explanation(
         symbol: str,
+        timeframe: str = Query(default="1d"),
         model: str | None = Query(default=None),
         version: str | None = Query(default=None),
         target_class: str | None = Query(default=None, description="down | sideways | up"),
@@ -68,6 +69,7 @@ def create_app(service: MarketPulseService | None = None) -> FastAPI:
                 version=version,
                 target_class=target_class,
                 top_k=top_k,
+                timeframe=timeframe,
             )
         except Exception as exc:
             raise _translate_error(exc)

@@ -51,6 +51,7 @@ export const api = {
   dataStatus: () => request<DataStatusResponse>("/api/v1/data-status"),
 
   scanner: (params: {
+    timeframe?: string;
     model?: string;
     abstain_threshold?: number;
     min_margin?: number;
@@ -59,6 +60,7 @@ export const api = {
   }) => {
     const qs = new URLSearchParams();
     if (params.model) qs.set("model", params.model);
+    if (params.timeframe) qs.set("timeframe", params.timeframe);
     if (params.abstain_threshold !== undefined)
       qs.set("abstain_threshold", String(params.abstain_threshold));
     if (params.min_margin !== undefined) qs.set("min_margin", String(params.min_margin));
@@ -67,21 +69,23 @@ export const api = {
     return request<ScannerResponse>(`/api/v1/scanner?${qs.toString()}`);
   },
 
-  prediction: (symbol: string, params?: { model?: string; allow_delayed?: boolean }) => {
+  prediction: (symbol: string, params?: { timeframe?: string; model?: string; allow_delayed?: boolean }) => {
     const qs = new URLSearchParams();
     if (params?.model) qs.set("model", params.model);
     if (params?.allow_delayed) qs.set("allow_delayed", "true");
+    if (params?.timeframe) qs.set("timeframe", params.timeframe);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return request<{ prediction: PredictionContract; logged: boolean; disclaimer: string }>(
       `/api/v1/predictions/${encodeURIComponent(symbol)}${suffix}`
     );
   },
 
-  explanation: (symbol: string, params?: { model?: string; target_class?: string; top_k?: number }) => {
+  explanation: (symbol: string, params?: { timeframe?: string; model?: string; target_class?: string; top_k?: number }) => {
     const qs = new URLSearchParams();
     if (params?.model) qs.set("model", params.model);
     if (params?.target_class) qs.set("target_class", params.target_class);
     if (params?.top_k) qs.set("top_k", String(params.top_k));
+    if (params?.timeframe) qs.set("timeframe", params.timeframe);
     return request<ExplanationResponse>(
       `/api/v1/explanations/${encodeURIComponent(symbol)}?${qs.toString()}`
     );
