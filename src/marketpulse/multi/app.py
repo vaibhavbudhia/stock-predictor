@@ -6,7 +6,7 @@ import time
 import pandas as pd
 
 from marketpulse.api.m6_app import create_app
-from marketpulse.multi import engine
+from marketpulse.multi import engine, service
 from marketpulse.multi.service import build_service
 from marketpulse.universe import SYMBOLS
 from marketpulse.services.freshness import is_trading_day
@@ -64,6 +64,8 @@ def keep_daily_prices_current():
     while True:
         try:
             updated, failed = update_daily_prices()
+            if updated:
+                service._PRICES.clear()
             print(f"daily prices: {len(updated)} updated, {len(failed)} failed")
         except Exception as exc:
             print("daily update failed:", exc)

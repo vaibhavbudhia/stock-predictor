@@ -4,6 +4,7 @@ The refresh in engine.py already scores all stocks. This service only reads thos
 results for the demo stocks (universe.SYMBOLS), so all tabs show the same numbers.
 """
 import datetime as dt
+import time
 
 import joblib
 import pandas as pd
@@ -41,7 +42,17 @@ def model_info(tf):
     return _CACHE[tf][1], _CACHE[tf][2]
 
 
+_PRICES = {}  # symbols -> (time read, prices)
+
+
 class Nifty500Service(MarketPulseService):
+    def _load_clean_prices(self, symbols=None):
+        """Daily prices change once a day, but /health asks for them every 30 seconds."""
+        key = tuple(symbols or ())
+        if key not in _PRICES or time.time() - _PRICES[key][0] > 900:
+            _PRICES[key] = (time.time(), super()._load_clean_prices(symbols))
+        return _PRICES[key][1].copy()
+
     def list_models(self):
         out = []
         for tf in engine.TF:

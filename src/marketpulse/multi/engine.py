@@ -35,11 +35,15 @@ def db(sql, args=()):
         return cur.fetchone() if cur.description else None
 
 
+_saved = {}  # key -> (time read, JSON text): pages poll often, so don't re-download each time
+
+
 def save(key, name, value):
     """Keep a small JSON value in Neon, or in a local file without a database."""
     if os.environ.get("MARKETPULSE_DSN"):
         db("INSERT INTO multi_signals VALUES (%s, %s) "
            "ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", (key, json.dumps(value)))
+        _saved[key] = (time.time(), json.dumps(value))
     else:
         tmp = OUT / (name + ".tmp")
         tmp.write_text(json.dumps(value))
@@ -48,8 +52,10 @@ def save(key, name, value):
 
 def load(key, name):
     if os.environ.get("MARKETPULSE_DSN"):
-        row = db("SELECT payload FROM multi_signals WHERE id = %s", (key,))
-        return json.loads(row[0]) if row else None
+        if key not in _saved or time.time() - _saved[key][0] > 600:
+            row = db("SELECT payload FROM multi_signals WHERE id = %s", (key,))
+            _saved[key] = (time.time(), row[0] if row else "null")
+        return json.loads(_saved[key][1])  # a fresh copy, safe for callers to change
     path = OUT / name
     return json.loads(path.read_text()) if path.exists() else None
 
