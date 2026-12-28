@@ -13,7 +13,7 @@ import { InfoTip } from "../components/InfoTip";
 import { ProbabilityBar } from "../components/ProbabilityBar";
 import { EmptyCard, ErrorCard, LoadingCard } from "../components/StatusBanner";
 
-type Cell = { signal: string; confidence: number; candle: string; probs?: number[]; big_move?: boolean };
+type Cell = { signal: string; confidence: number; candle: string; probs?: number[]; big_move?: boolean; trend?: string };
 type Data = {
   updated: string | null;
   refreshing?: boolean;
@@ -73,6 +73,13 @@ function SignalPill({ cell }: { cell?: Cell }) {
       {cell.signal}
     </span>
   );
+}
+
+function TrendLine({ cell }: { cell?: Cell }) {
+  if (!cell?.trend || cell.signal === "Stale") return null;
+  const color =
+    cell.trend === "Bullish" ? "text-up" : cell.trend === "Bearish" ? "text-down" : "text-ink-muted";
+  return <div className={`mt-1 whitespace-nowrap text-[10px] font-semibold ${color}`}>Trend: {cell.trend}</div>;
 }
 
 export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) => void }) {
@@ -273,6 +280,14 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
             align="left"
           />
         </span>
+        <span className="inline-flex items-center">
+          Trend vs signal
+          <InfoTip
+            label="Trend and signal"
+            text="'Trend' is a simple rule that assumes the latest move continues. The coloured signal is the model's prediction for the next candle. Neither is proven."
+            align="left"
+          />
+        </span>
         <span className="hidden sm:inline">
           • Click any stock to open Stock &amp; XAI
         </span>
@@ -337,6 +352,7 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                         return (
                           <td key={t} className="px-5 py-4 align-top">
                             <SignalPill cell={c} />
+                            <TrendLine cell={c} />
                             {showBars && c?.probs && c.signal !== "Stale" && (
                               <div className="mt-2.5">
                                 <ProbabilityBar
@@ -384,6 +400,7 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                           <span className="text-[11px] font-semibold text-ink-muted">{t}</span>
                           <SignalPill cell={c} />
                         </div>
+                        <TrendLine cell={c} />
                         {showBars && c?.probs && c.signal !== "Stale" && (
                           <div className="mt-2">
                             <ProbabilityBar
@@ -426,6 +443,7 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                     )}
                     <div className="w-32 text-right">
                       <SignalPill cell={c} />
+                      <TrendLine cell={c} />
                     </div>
                     <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-muted sm:block" />
                   </div>

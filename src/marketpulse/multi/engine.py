@@ -172,6 +172,10 @@ def predict(tf, bundle, prices, now):
             signal = NAMES[int(p.argmax())]
         out[sym] = {"signal": signal, "confidence": round(float(top), 3), "candle": str(when),
                     "probs": [round(float(x), 3) for x in p]}
+    # simple trend rule for every stock: last move and 20-candle average point the same way
+    for sym, last_move, vs_average in zip(last["symbol"], last["ret_1"], last["sma_ratio_20"]):
+        up, down = last_move > 0 and vs_average > 0, last_move < 0 and vs_average < 0
+        out[sym]["trend"] = "Bullish" if up else "Bearish" if down else "Mixed"
     path = OUT / "bigmove.joblib"
     if tf == "1d" and path.exists():
         big = joblib.load(path)
