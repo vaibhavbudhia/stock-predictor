@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCircle2, Play, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  Bell,
+  CheckCircle2,
+  Clock,
+  Play,
+  Radio,
+  RefreshCw,
+  ShieldAlert,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { m5Api } from "../api/m5Client";
 import type { StreamStatus } from "../hooks/useLiveStream";
 import type {
@@ -100,7 +110,7 @@ export function LiveMonitorPage({
       setJobs(jb);
       setIntraday(intra);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load live monitor");
+      setError(err instanceof Error ? err.message : "Failed to load Month 5 live data");
     } finally {
       setLoading(false);
     }
@@ -113,13 +123,13 @@ export function LiveMonitorPage({
   const mergedQuotes = quotes.map((q) => wsQuotes[q.symbol] ?? q);
 
   const handleEvaluateAlerts = async () => {
-    setBusyMsg("Scanning signals…");
+    setBusyMsg("Evaluating signals & alerts...");
     try {
       const res = await m5Api.evaluateAlerts({ allow_delayed: true });
       const al = await m5Api.alerts(false);
       setAlerts(al.items);
       onUnreadChange(al.unread_count);
-      setBusyMsg(`Checked ${res.symbols_checked} stocks · ${res.emitted_count} new alert(s)`);
+      setBusyMsg(`Checked ${res.symbols_checked} symbols • ${res.emitted_count} new alert(s)`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to evaluate alerts");
       setBusyMsg(null);
@@ -139,120 +149,167 @@ export function LiveMonitorPage({
   };
 
   const handleRunJob = async (name: string) => {
-    setBusyMsg(`Running '${name}'…`);
+    setBusyMsg(`Running job '${name}'...`);
     try {
       await m5Api.runJob(name);
       const jb = await m5Api.jobsStatus();
       setJobs(jb);
-      setBusyMsg(`Completed '${name}'`);
+      setBusyMsg(`Job '${name}' completed`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Job failed");
+      setError(err instanceof Error ? err.message : "Job execution failed");
       setBusyMsg(null);
     }
   };
 
-  if (loading) return <LoadingCard label="Loading live quotes…" />;
+  if (loading) return <LoadingCard label="Loading Month 5 live feeds, alerts & scheduler..." />;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Live &amp; Alerts
-          </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor: streamStatus === "live" ? "var(--mp-up)" : "var(--mp-warn)",
-                }}
-              />
-              <span className="capitalize">{streamStatus}</span>
-            </span>
-            <span>·</span>
-            <span>{feedStatus?.provider ?? "Feed"}</span>
-            {wsLastEventUtc && (
-              <>
-                <span>·</span>
-                <span className="font-mono text-xs text-ink-muted">
-                  {wsLastEventUtc.slice(11, 19)} UTC
-                </span>
-              </>
-            )}
-          </p>
+      {error && <ErrorCard title="Live feed error" message={error} />}
+
+      {/* Top status bar */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+            <span>WebSocket Stream</span>
+            <Radio className={`h-4 w-4 ${streamStatus === "live" ? "text-up" : "text-warn"}`} />
+          </div>
+          <div className="mt-1.5 font-mono text-lg font-bold capitalize text-ink">
+            {streamStatus}
+          </div>
+          <div className="mt-1 text-[11px] text-ink-muted">
+            {wsLastEventUtc ? `Last frame: ${wsLastEventUtc.slice(11, 19)} UTC` : "Awaiting frame"}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={loadAll} className="btn-secondary">
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </button>
-          <button onClick={handleEvaluateAlerts} className="btn-primary">
-            <Bell className="h-3.5 w-3.5" /> Scan alerts
-          </button>
+        <div className="card p-5">
+          <div className="text-xs font-medium text-ink-muted">Feed Provider</div>
+          <div className="mt-1.5 truncate font-mono text-lg font-bold text-ink">
+            {feedStatus?.provider ?? "—"}
+          </div>
+          <div className="mt-1 text-[11px] text-warn">
+            {feedStatus?.is_licensed_commercial
+              ? "Commercially licensed"
+              : `${feedStatus?.feed_mode ?? "dev"} • non-commercial`}
+          </div>
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+            <span>Unread Alerts</span>
+            <Bell className="h-4 w-4 text-accent" />
+          </div>
+          <div className="mt-1.5 font-mono text-lg font-bold text-ink tabular">
+            {alerts.filter((a) => !a.acknowledged).length}
+          </div>
+          <div className="mt-1 text-[11px] text-ink-muted">{alerts.length} total stored</div>
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
+            <span>Scheduler Backend</span>
+            <Clock className="h-4 w-4 text-accent" />
+          </div>
+          <div className="mt-1.5 truncate font-mono text-sm font-bold text-ink">
+            {jobs?.backend ?? "—"}
+          </div>
+          <div className="mt-1 text-[11px] text-ink-muted">
+            {jobs?.running ? "Auto-running" : "Manual trigger mode"} • Celery-ready
+          </div>
         </div>
       </div>
 
-      {error && <ErrorCard title="Live feed error" message={error} />}
-      {busyMsg && (
-        <div className="rounded-2xl bg-accent-soft px-4 py-2.5 text-xs font-medium text-accent">
-          {busyMsg}
+      {/* Feed Licensing Notice */}
+      {feedStatus && !feedStatus.is_licensed_commercial && (
+        <div className="flex items-start gap-2.5 rounded-2xl bg-warn-soft px-4 py-3 text-xs leading-relaxed text-warn">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <strong>Feed Licensing Notice:</strong> {feedStatus.notice} Switch via{" "}
+            <code className="font-mono">MARKETPULSE_FEED_PROVIDER=simulated</code> for deterministic
+            offline demos, or plug a licensed NSE vendor into{" "}
+            <code className="font-mono">services/feeds.py</code> for live commercial redistribution.
+          </div>
         </div>
       )}
 
-      {/* Clean Quote Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {mergedQuotes.map((q) => {
-          const up = q.change_pct >= 0;
-          return (
-            <button
-              key={q.symbol}
-              onClick={() => onSelectStock(q.symbol)}
-              className="card group cursor-pointer p-4 text-left transition hover:-translate-y-0.5 hover:border-hairline-strong"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-xs font-bold text-ink group-hover:text-accent">
-                  {q.symbol.replace(".NS", "")}
-                </span>
-                <span className="text-[10px] font-medium capitalize text-ink-muted">
-                  {q.feed_status}
-                </span>
-              </div>
-              <div className="mt-2 font-display text-lg font-bold text-ink tabular">
-                {q.price > 0 ? `₹${q.price.toFixed(1)}` : "—"}
-              </div>
-              <div
-                className={`mt-1 inline-flex items-center gap-1 text-xs font-semibold tabular ${
-                  q.price <= 0 ? "text-ink-muted" : up ? "text-up" : "text-down"
-                }`}
-              >
-                {q.price > 0 &&
-                  (up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />)}
-                {q.price > 0 ? `${up ? "+" : ""}${q.change_pct.toFixed(2)}%` : "Offline"}
-              </div>
-            </button>
-          );
-        })}
+      {/* Action Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={loadAll} className="btn-secondary">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh Quotes &amp; Jobs
+          </button>
+          <button onClick={handleEvaluateAlerts} className="btn-primary">
+            <Bell className="h-3.5 w-3.5" /> Evaluate Signal Alerts
+          </button>
+        </div>
+        {busyMsg && <span className="font-mono text-xs text-accent">{busyMsg}</span>}
       </div>
 
-      {/* Intraday Chart Card */}
+      {/* Live Quote Grid */}
+      <section className="card p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-bold text-ink">
+            Live / Delayed Quote Stream ({mergedQuotes.length} symbols)
+          </h2>
+          <span className="text-[11px] text-ink-muted">
+            Broadcast automatically over <code className="font-mono">/ws/stream</code>
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {mergedQuotes.map((q) => {
+            const up = q.change_pct >= 0;
+            return (
+              <button
+                key={q.symbol}
+                onClick={() => onSelectStock(q.symbol)}
+                className="group cursor-pointer rounded-2xl border border-hairline bg-surface-raised/45 p-3.5 text-left transition hover:-translate-y-0.5 hover:border-hairline-strong hover:bg-surface"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate font-mono text-xs font-bold text-ink group-hover:text-accent">
+                    {q.symbol}
+                  </span>
+                  <span className="rounded-full bg-surface px-1.5 py-0.5 text-[9px] font-medium uppercase text-ink-muted">
+                    {q.feed_status}
+                  </span>
+                </div>
+                <div className="mt-2 font-mono text-base font-bold text-ink tabular">
+                  {q.price > 0 ? `₹${q.price.toFixed(2)}` : "N/A"}
+                </div>
+                <div
+                  className={`mt-1 inline-flex items-center gap-1 font-mono text-xs font-medium tabular ${
+                    q.price <= 0 ? "text-ink-muted" : up ? "text-up" : "text-down"
+                  }`}
+                >
+                  {q.price > 0 &&
+                    (up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />)}
+                  {q.price > 0 ? `${up ? "+" : ""}${q.change_pct.toFixed(2)}%` : "offline"}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Intraday Preview */}
       <section className="card p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-base font-bold text-ink">
-              {intradaySym.replace(".NS", "")}
+            <h2 className="font-display text-sm font-bold text-ink">
+              Intraday Candle Feed Preview ({intradaySym} • {interval})
             </h2>
-            <p className="text-xs text-ink-muted">{intraday?.note ?? "Intraday preview"}</p>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {intraday?.note ?? "Connecting to intraday provider..."}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={intradaySym}
               onChange={(e) => setIntradaySym(e.target.value)}
-              className="control rounded-full px-3.5 py-1.5 text-xs font-medium"
+              className="control rounded-full px-3.5 py-1.5 font-mono text-xs"
             >
               {STARTER_SYMBOLS.map((s) => (
                 <option key={s} value={s}>
-                  {s.replace(".NS", "")}
+                  {s}
                 </option>
               ))}
             </select>
@@ -261,7 +318,7 @@ export function LiveMonitorPage({
                 <button
                   key={iv}
                   onClick={() => setIntervalVal(iv)}
-                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  className={`cursor-pointer rounded-full px-3 py-1 font-mono text-xs font-semibold transition ${
                     interval === iv ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -271,24 +328,24 @@ export function LiveMonitorPage({
             </div>
           </div>
         </div>
-        <div className="mt-5">
+        <div className="mt-4">
           {intraday && intraday.bars.length > 0 ? (
             <Sparkline bars={intraday.bars} />
           ) : (
             <div className="py-12 text-center text-xs text-ink-muted">
-              No intraday bars available right now.
+              No intraday bars returned by provider right now.
             </div>
           )}
         </div>
       </section>
 
-      {/* Alerts & Jobs */}
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Alerts Inbox */}
         <section className="card p-6">
-          <h2 className="mb-4 font-display text-base font-bold text-ink">Alerts</h2>
+          <h2 className="mb-4 font-display text-sm font-bold text-ink">Signal &amp; Data Alerts</h2>
           {alerts.length === 0 ? (
-            <p className="py-10 text-center text-xs text-ink-muted">
-              No alerts yet. Tap &ldquo;Scan alerts&rdquo; to check for changes.
+            <p className="py-8 text-center text-xs text-ink-muted">
+              No alerts emitted yet. Click &ldquo;Evaluate Signal Alerts&rdquo; to scan for changes.
             </p>
           ) : (
             <div className="space-y-3">
@@ -304,19 +361,22 @@ export function LiveMonitorPage({
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-ink">{a.title}</div>
+                    <div>
+                      <div className="text-xs font-semibold text-ink">{a.title}</div>
                       <p className="mt-1 text-xs text-ink-secondary">{a.message}</p>
+                      <div className="mt-1.5 font-mono text-[10px] text-ink-muted">
+                        {a.alert_type} • {a.as_of_date} • {a.model_version}
+                      </div>
                     </div>
                     {!a.acknowledged ? (
                       <button
                         onClick={() => handleAck(a.alert_id)}
                         className="btn-secondary shrink-0 px-2.5 py-1 text-[11px]"
                       >
-                        <CheckCircle2 className="h-3 w-3" /> Read
+                        <CheckCircle2 className="h-3 w-3" /> Ack
                       </button>
                     ) : (
-                      <span className="shrink-0 text-[11px] font-medium text-up">Done</span>
+                      <span className="shrink-0 text-[11px] font-medium text-up">Read</span>
                     )}
                   </div>
                 </div>
@@ -325,28 +385,33 @@ export function LiveMonitorPage({
           )}
         </section>
 
+        {/* Background Scheduler */}
         <section className="card p-6">
-          <h2 className="mb-4 font-display text-base font-bold text-ink">Background jobs</h2>
+          <h2 className="mb-4 font-display text-sm font-bold text-ink">Scheduled Jobs</h2>
           <div className="divide-y divide-hairline">
             {(jobs?.jobs ?? []).map((j) => (
               <div key={j.name} className="flex items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <div className="font-mono text-xs font-semibold text-ink">{j.name}</div>
+                  <div className="font-mono text-xs font-bold text-ink">{j.name}</div>
                   <p className="mt-0.5 text-xs text-ink-muted">{j.description}</p>
-                  <div className="mt-1 text-[11px] text-ink-muted">
-                    Runs: {j.run_count} · Status:{" "}
+                  <div className="mt-1.5 font-mono text-[10px] text-ink-muted">
+                    every {j.interval_seconds}s • runs: {j.run_count} • errors: {j.error_count} •
+                    status:{" "}
                     <span
-                      className={`font-medium ${
+                      className={
                         j.last_status === "ok"
-                          ? "text-up"
+                          ? "font-semibold text-up"
                           : j.last_status === "error"
-                            ? "text-down"
+                            ? "font-semibold text-down"
                             : ""
-                      }`}
+                      }
                     >
                       {j.last_status}
                     </span>
                   </div>
+                  {j.last_error && (
+                    <div className="mt-1 font-mono text-[10px] text-down">{j.last_error}</div>
+                  )}
                 </div>
                 <button
                   onClick={() => handleRunJob(j.name)}

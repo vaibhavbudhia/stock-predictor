@@ -65,9 +65,11 @@ export function AuthModal({
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-ink">
-                {mode === "login" ? "Welcome back" : "Create account"}
+                {mode === "login" ? "Sign in to MarketPulse" : "Create Account"}
               </h2>
-              <p className="text-xs text-ink-muted">Sync watchlists &amp; paper portfolios</p>
+              <p className="text-xs text-ink-muted">
+                DB-backed watchlists • PBKDF2-SHA256 + HS256 JWT
+              </p>
             </div>
           </div>
           <button
@@ -92,7 +94,7 @@ export function AuthModal({
                 mode === m ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
               }`}
             >
-              {m === "login" ? "Sign in" : "Register"}
+              {m === "login" ? "Sign In" : "Register"}
             </button>
           ))}
         </div>
@@ -101,7 +103,7 @@ export function AuthModal({
           {mode === "register" && (
             <div>
               <label className="mb-1.5 block text-xs font-medium text-ink-secondary">
-                Display name
+                Display Name
               </label>
               <input
                 type="text"
@@ -148,12 +150,14 @@ export function AuthModal({
 
           <button type="submit" disabled={busy} className="btn-primary w-full py-2.5 text-sm">
             {mode === "login" ? <LogIn className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
-            {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
+            {busy ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
           </button>
         </form>
 
         <p className="mt-5 text-[11px] leading-relaxed text-ink-muted">
-          Signed-out watchlists are saved locally in your browser.
+          Local dev note: set <code className="font-mono text-ink-secondary">MARKETPULSE_JWT_SECRET</code>{" "}
+          in your environment so tokens remain valid across API restarts. When signed out, watchlists
+          fall back to browser localStorage.
         </p>
       </div>
     </div>

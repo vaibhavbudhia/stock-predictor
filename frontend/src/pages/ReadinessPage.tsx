@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Activity, RefreshCw } from "lucide-react";
 import { m6Api } from "../api/m6Client";
 import type {
   ComplianceReadinessResponse,
@@ -39,7 +39,7 @@ export function ReadinessPage() {
       setCompliance(comp);
       setMetricsRaw(txt);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load ops data");
+      setError(err instanceof Error ? err.message : "Failed to load Month 6 ops data");
     } finally {
       setLoading(false);
     }
@@ -49,17 +49,18 @@ export function ReadinessPage() {
     void loadAll();
   }, [loadAll]);
 
-  if (loading) return <LoadingCard label="Loading system status…" />;
+  if (loading) return <LoadingCard label="Loading monitoring, security audit & beta readiness..." />;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Ops &amp; Beta
+            Operations, Security &amp; Limited-Beta Readiness
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Latency, drift monitor &amp; readiness checklist
+            Prometheus <code className="font-mono">/metrics</code>, drift monitor, security audit
+            &amp; all 11 Blueprint &sect;9 acceptance criteria
           </p>
         </div>
         <button onClick={loadAll} className="btn-secondary self-start sm:self-auto">
@@ -69,57 +70,78 @@ export function ReadinessPage() {
 
       {error && <ErrorCard title="Ops load error" message={error} />}
 
+      {/* KPI Strip */}
       {monitoring && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="card p-5">
-            <div className="text-xs font-medium text-ink-muted">Requests</div>
-            <div className="mt-1.5 font-display text-2xl font-bold text-ink tabular">
+            <div className="text-xs font-medium text-ink-muted">Total Requests</div>
+            <div className="mt-1.5 font-mono text-xl font-bold text-ink tabular">
               {monitoring.metrics.total_requests}
             </div>
             <div className="mt-1 text-[11px] text-ink-muted">
-              Errors {monitoring.metrics.error_rate_pct}%
+              Error rate: {monitoring.metrics.error_rate_pct}% &bull; Uptime:{" "}
+              {monitoring.metrics.uptime_seconds}s
             </div>
           </div>
+
           <div className="card p-5">
-            <div className="text-xs font-medium text-ink-muted">p95 latency</div>
-            <div className="mt-1.5 font-display text-2xl font-bold text-ink tabular">
-              {monitoring.metrics.latency_ms.p95} ms
+            <div className="text-xs font-medium text-ink-muted">Latency (p50 / p95 / p99)</div>
+            <div className="mt-1.5 font-mono text-base font-bold text-ink tabular">
+              {monitoring.metrics.latency_ms.p50} / {monitoring.metrics.latency_ms.p95} /{" "}
+              {monitoring.metrics.latency_ms.p99} ms
             </div>
             <div className="mt-1 text-[11px] text-ink-muted">
-              Avg {monitoring.metrics.latency_ms.avg} ms
+              Avg: {monitoring.metrics.latency_ms.avg} ms ({monitoring.metrics.latency_ms.samples}{" "}
+              samples)
             </div>
           </div>
+
           <div className="card p-5">
-            <div className="text-xs font-medium text-ink-muted">Model drift</div>
+            <div className="text-xs font-medium text-ink-muted">Model Drift Status</div>
             <div className="mt-2">
               <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${badgeClass(
+                className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold uppercase ${badgeClass(
                   monitoring.drift.status
                 )}`}
               >
                 {monitoring.drift.status}
               </span>
             </div>
+            <div className="mt-1.5 text-[11px] text-ink-muted">
+              {monitoring.drift.resolved_count}/{monitoring.drift.min_required} resolved predictions
+            </div>
           </div>
+
           <div className="card p-5">
-            <div className="text-xs font-medium text-ink-muted">Launch gate</div>
-            <div className="mt-1.5 font-display text-base font-bold text-warn">
-              {compliance?.commercial_launch_allowed ? "Approved" : "Internal beta"}
+            <div className="text-xs font-medium text-ink-muted">Beta Launch Gate</div>
+            <div className="mt-1.5 font-mono text-sm font-bold text-warn">
+              {compliance?.commercial_launch_allowed ? "APPROVED" : "INTERNAL BETA ONLY"}
+            </div>
+            <div className="mt-1 text-[11px] text-ink-muted">
+              WS active: {monitoring.metrics.ws_active_connections} &bull; Paper orders:{" "}
+              {monitoring.metrics.paper_orders_filled}
             </div>
           </div>
         </div>
       )}
 
+      {/* Security Audit */}
       {security && (
         <section className="card p-6">
-          <h2 className="mb-4 font-display text-base font-bold text-ink">Security audit</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-bold text-ink">Security Readiness Audit</h2>
+            <span className="font-mono text-xs text-ink-muted">
+              {security.summary.pass} pass &bull; {security.summary.warn} warn &bull;{" "}
+              {security.summary.blocked_external} blocked_external
+            </span>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {security.checks.map((c) => (
               <div key={c.id} className="rounded-2xl bg-surface-raised/60 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-xs font-semibold text-ink">{c.label}</span>
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${badgeClass(
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${badgeClass(
                       c.status
                     )}`}
                   >
@@ -133,9 +155,12 @@ export function ReadinessPage() {
         </section>
       )}
 
+      {/* Blueprint §9 Acceptance Matrix */}
       {compliance && (
         <section className="card p-6">
-          <h2 className="font-display text-base font-bold text-ink">Readiness checklist</h2>
+          <h2 className="font-display text-sm font-bold text-ink">
+            Blueprint &sect;9 Market-Readiness Acceptance Criteria
+          </h2>
           <p className="mt-1 mb-4 text-xs text-ink-muted">{compliance.disclaimer}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -143,8 +168,8 @@ export function ReadinessPage() {
                 <tr>
                   <th className="th-cell pl-0">Area</th>
                   <th className="th-cell">Status</th>
-                  <th className="th-cell">Evidence</th>
-                  <th className="th-cell pr-0">Next step</th>
+                  <th className="th-cell">Current Evidence</th>
+                  <th className="th-cell pr-0">Next Step Before Public Launch</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -153,7 +178,7 @@ export function ReadinessPage() {
                     <td className="py-3 pr-3 font-semibold text-ink whitespace-nowrap">{row.area}</td>
                     <td className="py-3 px-3">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase whitespace-nowrap ${badgeClass(
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase whitespace-nowrap ${badgeClass(
                           row.status
                         )}`}
                       >
@@ -170,11 +195,17 @@ export function ReadinessPage() {
         </section>
       )}
 
+      {/* Raw Prometheus /metrics preview */}
       <section className="card p-6">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-ink">Raw Prometheus metrics</h2>
+          <div className="flex items-center gap-2 font-display text-sm font-bold text-ink">
+            <Activity className="h-4 w-4 text-accent" />
+            <span>
+              Prometheus Exposition (<code className="font-mono text-xs">/metrics</code>)
+            </span>
+          </div>
           <button onClick={() => setShowMetrics((s) => !s)} className="btn-secondary">
-            {showMetrics ? "Hide" : "Show"}
+            {showMetrics ? "Hide" : "Show Raw Metrics"}
           </button>
         </div>
         {showMetrics && (

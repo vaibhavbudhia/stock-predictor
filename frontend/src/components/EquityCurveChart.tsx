@@ -109,13 +109,13 @@ export function EquityCurveChart({ data }: { data: Point[] }) {
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-ink-secondary">
         <span className="inline-flex items-center gap-2">
-          <span className="h-0.5 w-4 rounded-full bg-up" /> Net (after costs)
+          <span className="h-0.5 w-4 rounded-full bg-up" /> Net (after Indian costs)
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="h-0.5 w-4 rounded-full bg-accent" /> Gross
+          <span className="h-0.5 w-4 rounded-full bg-accent" /> Gross (zero cost)
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="h-0 w-4 border-t border-dashed border-ink-muted" /> Buy &amp; Hold
+          <span className="h-0 w-4 border-t border-dashed border-ink-muted" /> Buy &amp; Hold (eq. weight)
         </span>
       </div>
     </div>

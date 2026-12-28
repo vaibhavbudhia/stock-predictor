@@ -13,30 +13,31 @@ export function ProbabilityBar({
 
   return (
     <div
-      className={compact ? "w-full max-w-[140px]" : "w-full"}
+      className={compact ? "w-full max-w-[164px]" : "w-full"}
       title={`Down ${dn}% • Sideways ${sw}% • Up ${up}%`}
     >
       <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-raised">
         <div
           style={{ width: `${dn}%` }}
           className="rounded-l-full bg-down transition-all duration-300"
+          title={`Down ${dn}%`}
         />
         <div
           style={{ width: `${sw}%` }}
           className="bg-ink-muted/35 transition-all duration-300"
+          title={`Sideways ${sw}%`}
         />
         <div
           style={{ width: `${up}%` }}
           className="rounded-r-full bg-up transition-all duration-300"
+          title={`Up ${up}%`}
         />
       </div>
-      {!compact && (
-        <div className="mt-2 flex items-center justify-between text-xs font-medium tabular">
-          <span className="text-down">Down {dn.toFixed(1)}%</span>
-          <span className="text-ink-muted">Flat {sw.toFixed(1)}%</span>
-          <span className="text-up">Up {up.toFixed(1)}%</span>
-        </div>
-      )}
+      <div className="mt-1.5 flex justify-between gap-2 font-mono text-[10px] text-ink-muted tabular">
+        <span className="text-down">D {dn.toFixed(1)}%</span>
+        <span>S {sw.toFixed(1)}%</span>
+        <span className="text-up">U {up.toFixed(1)}%</span>
+      </div>
     </div>
   );
 }

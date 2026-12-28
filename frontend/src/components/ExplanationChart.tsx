@@ -9,8 +9,8 @@ export function ExplanationChart({ items, unit }: { items: ExplanationItem[]; un
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between text-[11px] font-medium text-ink-muted">
-        <span className="text-down">&larr; Pushes down ({unit})</span>
-        <span className="text-up">Pushes up ({unit}) &rarr;</span>
+        <span className="text-down">&larr; Opposes class ({unit})</span>
+        <span className="text-up">Supports class ({unit}) &rarr;</span>
       </div>
       <div className="divide-y divide-hairline">
         {items.map((item) => {
@@ -21,16 +21,13 @@ export function ExplanationChart({ items, unit }: { items: ExplanationItem[]; un
               key={item.feature}
               className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12 sm:items-center sm:gap-4"
             >
-              <div className="min-w-0 sm:col-span-5">
+              <div className="min-w-0 sm:col-span-4">
                 <div className="truncate text-[13px] font-medium text-ink">{item.label}</div>
-                <div
-                  className="truncate text-[11px] text-ink-muted"
-                  title={item.feature}
-                >
-                  Value: {item.value !== null ? item.value.toFixed(3) : "n/a"}
+                <div className="truncate font-mono text-[10px] text-ink-muted">
+                  {item.feature} = {item.value !== null ? item.value.toFixed(4) : "n/a"}
                 </div>
               </div>
-              <div className="flex items-center gap-3 sm:col-span-7">
+              <div className="flex items-center gap-3 sm:col-span-8">
                 <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-raised">
                   <div className="absolute inset-y-0 left-1/2 w-px bg-hairline-strong" />
                   <div
