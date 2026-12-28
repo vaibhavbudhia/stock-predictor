@@ -172,6 +172,12 @@ def predict(tf, bundle, prices, now):
             signal = NAMES[int(p.argmax())]
         out[sym] = {"signal": signal, "confidence": round(float(top), 3), "candle": str(when),
                     "probs": [round(float(x), 3) for x in p]}
+    path = OUT / "bigmove.joblib"
+    if tf == "1d" and path.exists():
+        big = joblib.load(path)
+        score = big["model"].predict_proba(last[FEATURE_COLUMNS])[:, 1]
+        for sym, value in zip(last["symbol"], score):
+            out[sym]["big_move"] = bool(value >= big["cut"])
     # keep the inputs for the demo stocks, so other tabs can explain these exact results
     for _, row in last[last["symbol"].isin(SYMBOLS)].iterrows():
         out[row["symbol"]]["features"] = {c: float(row[c]) for c in FEATURE_COLUMNS}
@@ -188,6 +194,8 @@ def refresh(syms, state):
         try:
             bundle = joblib.load(path)
             state["timeframes"][tf] = bundle["report"]
+            if tf == "1d" and (OUT / "bigmove.joblib").exists():
+                state["bigmove"] = joblib.load(OUT / "bigmove.joblib")["report"]
             state["signals"][tf] = predict(tf, bundle, download(tf, TF[tf][2], syms), now_ist())
         except Exception as exc:  # one failed timeframe must not stop the rest
             print(tf, "failed:", exc)

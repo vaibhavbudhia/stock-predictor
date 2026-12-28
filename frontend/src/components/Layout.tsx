@@ -17,6 +17,7 @@ import {
 import type { HealthResponse } from "../types/api";
 import type { StreamStatus } from "../hooks/useLiveStream";
 import type { AuthUser } from "../types/m5";
+import { TabGuide } from "./TabGuide";
 
 export type NavTab =
   | "multi"
@@ -82,7 +83,7 @@ export function Layout({
             <div>
               <h1 className="text-base font-bold tracking-tight text-white">MarketPulse AI</h1>
               <p className="text-[11px] text-slate-400">
-                Research &amp; decision-support • Month 6 Production Candidate
+                Research &amp; decision-support • Helps you study stocks. Not buy or sell advice.
               </p>
             </div>
           </div>
@@ -173,7 +174,10 @@ export function Layout({
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl px-5 py-6">{children}</main>
+      <main className="mx-auto max-w-7xl px-5 py-6">
+        <TabGuide tab={activeTab} />
+        {children}
+      </main>
     </div>
   );
 }

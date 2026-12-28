@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search, Star, Save } from "lucide-react";
 import { api } from "../api/client";
 import type { PredictionContract, ScannerResponse } from "../types/api";
+import { BigMoveBadge, useBigMoves } from "../components/BigMove";
 import { ProbabilityBar } from "../components/ProbabilityBar";
 import { DataStatusBadge, SignalBadge } from "../components/SignalBadge";
 import { EmptyCard, ErrorCard, LoadingCard } from "../components/StatusBanner";
@@ -15,6 +16,7 @@ export function ScannerPage({
   onToggleWatch: (symbol: string) => void;
   onSelectStock: (symbol: string) => void;
 }) {
+  const bigMove = useBigMoves();
   const [timeframe, setTimeframe] = useState("1d");
   const [sortBy, setSortBy] = useState<"score_desc" | "symbol_asc" | "exp_ret_desc">("score_desc");
   const [threshold, setThreshold] = useState(0.45);
@@ -273,6 +275,7 @@ export function ScannerPage({
                       >
                         {p.instrument_id}
                       </button>
+                      <BigMoveBadge report={bigMove(p.instrument_id)} />
                       {p.research_only && (
                         <div className="text-[10px] text-amber-400/90">research-only</div>
                       )}

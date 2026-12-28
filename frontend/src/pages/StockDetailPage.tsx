@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { api } from "../api/client";
 import type { ExplanationResponse, PredictionContract } from "../types/api";
 import { DataStatusBadge, SignalBadge } from "../components/SignalBadge";
+import { BigMoveBadge, useBigMoves } from "../components/BigMove";
 import { ProbabilityBar } from "../components/ProbabilityBar";
 import { ExplanationChart } from "../components/ExplanationChart";
 import { ErrorCard, LoadingCard } from "../components/StatusBanner";
@@ -23,6 +24,7 @@ export function StockDetailPage({
   onBack: () => void;
   onChangeSymbol: (s: string) => void;
 }) {
+  const bigMove = useBigMoves();
   const [timeframe, setTimeframe] = useState("1d");
   const [targetClass, setTargetClass] = useState<string>("");
   const [jumpText, setJumpText] = useState(symbol);
@@ -163,6 +165,7 @@ export function StockDetailPage({
             <div>
               <div className="mb-1.5 text-[11px] text-slate-400">Calibrated Class Probabilities</div>
               <ProbabilityBar probs={pred.direction_probabilities} />
+              <BigMoveBadge report={bigMove(pred.instrument_id)} explain />
             </div>
 
             <dl className="grid grid-cols-2 gap-y-2 border-t border-slate-800 pt-3 text-xs">
