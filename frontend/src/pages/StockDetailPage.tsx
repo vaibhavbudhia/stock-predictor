@@ -6,6 +6,7 @@ import type { ExplanationResponse, PredictionContract } from "../types/api";
 import { DataStatusBadge, SignalBadge } from "../components/SignalBadge";
 import { BigMoveBadge, useBigMoves } from "../components/BigMove";
 import { ProbabilityBar } from "../components/ProbabilityBar";
+import { TrendOutlook } from "../components/TrendOutlook";
 import { ExplanationChart } from "../components/ExplanationChart";
 import { ErrorCard, LoadingCard } from "../components/StatusBanner";
 
@@ -133,6 +134,8 @@ export function StockDetailPage({
 
       {loading && <LoadingCard label={`Loading ${symbol} forecast and feature attributions...`} />}
       {!loading && error && <ErrorCard title={`Could not load ${symbol}`} message={error} />}
+
+      {!loading && !error && pred && <TrendOutlook pred={pred} />}
 
       {!loading && !error && pred && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

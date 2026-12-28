@@ -1,3 +1,4 @@
+import { TrendTag } from "../components/TrendOutlook";
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Save, Search, Star } from "lucide-react";
 import { InfoTip } from "../components/InfoTip";
@@ -318,6 +319,7 @@ export function ScannerPage({
                           <div className="mt-1 font-mono text-[10px] text-ink-muted">
                             {p.signal_reason}
                           </div>
+                          <TrendTag pred={p} />
                         </td>
                         <td className="px-4 py-3.5">
                           <ProbabilityBar probs={p.direction_probabilities} compact />
@@ -380,6 +382,7 @@ export function ScannerPage({
                           <SignalBadge signal={p.signal} reason={p.signal_reason} />
                           <DataStatusBadge status={p.data_status} />
                         </div>
+                        <TrendTag pred={p} />
                         <div className="mt-1">
                           <BigMoveBadge report={bigMove(p.instrument_id)} />
                         </div>
