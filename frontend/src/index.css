@@ -1,56 +1,127 @@
 @import "tailwindcss";
 
-@theme {
-  --color-canvas: #0b0f16;
-  --color-surface: #121824;
-  --color-surface-raised: #171f2e;
-  --color-surface-hover: #1c2536;
-  --color-hairline: rgba(255, 255, 255, 0.065);
-  --color-hairline-strong: rgba(255, 255, 255, 0.12);
+/* Fresh, airy light-first palette (default) */
+:root {
+  color-scheme: light;
 
-  --color-ink: #eef2f6;
-  --color-ink-secondary: #98a6b8;
-  --color-ink-muted: #667589;
+  --mp-canvas: #f5f6f8;
+  --mp-surface: #ffffff;
+  --mp-surface-raised: #f0f2f5;
+  --mp-surface-hover: #f7f8fa;
+  --mp-hairline: #e6e9ef;
+  --mp-hairline-strong: #d4d9e2;
 
-  --color-accent: #60a5fa;
-  --color-accent-soft: rgba(96, 165, 250, 0.12);
-  --color-up: #34d399;
-  --color-up-soft: rgba(52, 211, 153, 0.11);
-  --color-down: #f47285;
-  --color-down-soft: rgba(244, 114, 133, 0.11);
-  --color-warn: #f5b951;
-  --color-warn-soft: rgba(245, 185, 81, 0.11);
+  --mp-ink: #0f172a;
+  --mp-ink-secondary: #475569;
+  --mp-ink-muted: #8492a6;
 
+  --mp-accent: #2563eb;
+  --mp-accent-hover: #1d4ed8;
+  --mp-accent-soft: #eff6ff;
+  --mp-accent-ink: #ffffff;
+
+  --mp-up: #059669;
+  --mp-up-soft: #ecfdf5;
+  --mp-down: #e11d48;
+  --mp-down-soft: #fff1f2;
+  --mp-warn: #b45309;
+  --mp-warn-soft: #fffbeb;
+
+  --mp-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+  --mp-shadow-pop: 0 10px 30px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --mp-scroll: rgba(100, 116, 139, 0.28);
+  --mp-scroll-hover: rgba(100, 116, 139, 0.48);
+}
+
+/* Optional crisp midnight mode */
+html.dark {
+  color-scheme: dark;
+
+  --mp-canvas: #0b0e14;
+  --mp-surface: #131822;
+  --mp-surface-raised: #1a2130;
+  --mp-surface-hover: #1f2738;
+  --mp-hairline: rgba(255, 255, 255, 0.07);
+  --mp-hairline-strong: rgba(255, 255, 255, 0.13);
+
+  --mp-ink: #f1f5f9;
+  --mp-ink-secondary: #9aa7b8;
+  --mp-ink-muted: #64748b;
+
+  --mp-accent: #60a5fa;
+  --mp-accent-hover: #93c5fd;
+  --mp-accent-soft: rgba(96, 165, 250, 0.13);
+  --mp-accent-ink: #0b0e14;
+
+  --mp-up: #34d399;
+  --mp-up-soft: rgba(52, 211, 153, 0.12);
+  --mp-down: #fb7185;
+  --mp-down-soft: rgba(251, 113, 133, 0.12);
+  --mp-warn: #fbbf24;
+  --mp-warn-soft: rgba(251, 191, 36, 0.12);
+
+  --mp-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --mp-shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --mp-scroll: rgba(148, 163, 184, 0.22);
+  --mp-scroll-hover: rgba(148, 163, 184, 0.4);
+}
+
+@theme inline {
+  --color-canvas: var(--mp-canvas);
+  --color-surface: var(--mp-surface);
+  --color-surface-raised: var(--mp-surface-raised);
+  --color-surface-hover: var(--mp-surface-hover);
+  --color-hairline: var(--mp-hairline);
+  --color-hairline-strong: var(--mp-hairline-strong);
+
+  --color-ink: var(--mp-ink);
+  --color-ink-secondary: var(--mp-ink-secondary);
+  --color-ink-muted: var(--mp-ink-muted);
+
+  --color-accent: var(--mp-accent);
+  --color-accent-hover: var(--mp-accent-hover);
+  --color-accent-soft: var(--mp-accent-soft);
+  --color-accent-ink: var(--mp-accent-ink);
+
+  --color-up: var(--mp-up);
+  --color-up-soft: var(--mp-up-soft);
+  --color-down: var(--mp-down);
+  --color-down-soft: var(--mp-down-soft);
+  --color-warn: var(--mp-warn);
+  --color-warn-soft: var(--mp-warn-soft);
+
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    background-color: var(--mp-canvas);
+    color: var(--mp-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  code,
-  pre,
-  .font-mono {
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 
-  /* Soft, low-contrast scrollbars that don't scream */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+    scrollbar-color: var(--mp-scroll) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -63,39 +134,69 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.22);
+    background-color: var(--mp-scroll);
     border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(148, 163, 184, 0.36);
+    background-color: var(--mp-scroll-hover);
   }
 }
 
-/* Reusable calm component primitives */
 @layer components {
   .card {
-    @apply rounded-2xl border border-hairline bg-surface shadow-[0_1px_0_rgba(255,255,255,0.025)_inset];
+    background-color: var(--mp-surface);
+    border: 1px solid var(--mp-hairline);
+    border-radius: 1.25rem;
+    box-shadow: var(--mp-shadow-card);
   }
 
-  .card-muted {
-    @apply rounded-xl border border-hairline bg-canvas/50;
+  .card-pop {
+    background-color: var(--mp-surface);
+    border: 1px solid var(--mp-hairline);
+    border-radius: 1rem;
+    box-shadow: var(--mp-shadow-pop);
+  }
+
+  .pill-surface {
+    background-color: var(--mp-surface-raised);
   }
 
   .control {
-    @apply rounded-lg border border-hairline-strong bg-canvas/70 text-sm text-ink placeholder-ink-muted transition focus:border-accent/60 focus:ring-2 focus:ring-accent/20 focus:outline-none;
+    background-color: var(--mp-surface);
+    border: 1px solid var(--mp-hairline-strong);
+    border-radius: 0.75rem;
+    color: var(--mp-ink);
+    font-size: 0.8125rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .control::placeholder {
+    color: var(--mp-ink-muted);
+  }
+
+  .control:focus {
+    outline: none;
+    border-color: var(--mp-accent);
+    box-shadow: 0 0 0 3px var(--mp-accent-soft);
   }
 
   .btn-primary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-blue-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    background-color: var(--mp-accent);
+    color: var(--mp-accent-ink);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--mp-accent-hover);
   }
 
   .btn-secondary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-hairline-strong bg-surface-raised px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-hairline-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .btn-ghost {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition hover:bg-white/[0.05] hover:text-ink;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink-secondary transition hover:bg-surface-raised hover:text-ink;
   }
 
   .tabular {
@@ -103,6 +204,6 @@
   }
 
   .th-cell {
-    @apply px-4 py-3 text-[11px] font-medium uppercase tracking-wider text-ink-muted whitespace-nowrap;
+    @apply px-5 py-3.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted whitespace-nowrap;
   }
 }

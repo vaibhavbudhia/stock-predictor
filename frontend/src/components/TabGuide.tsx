@@ -1,74 +1,73 @@
 import { Lightbulb, X } from "lucide-react";
 import type { NavTab } from "./Layout";
 
-/** Plain-language help toggled from the header: [what you see, how it works, what to do]. */
 const GUIDE: Record<NavTab, [string, string, string]> = {
   multi: [
-    "A quick look at where each stock might go over the next 5 minutes, 15 minutes, hour and day.",
-    "The model compares recent price and trading activity with past patterns. Each bar shows probabilities: red for down, grey for sideways, green for up.",
-    "Search a stock, toggle big-move alerts, or click any ticker for the full explanation.",
+    "Where each Nifty 500 stock may move over 5m, 15m, 1h and 1d.",
+    "Signals compare recent price and volume patterns against history. Click any stock for the full breakdown.",
+    "Search a ticker or filter to stocks flagged for a potential big move.",
   ],
   scanner: [
-    "The scored universe side by side, so you can compare symbols quickly.",
-    "The Opportunity Score only orders the list — it is not the probability of making money.",
-    "Pick a timeframe, refine filters, and click a stock symbol to inspect it.",
+    "Compare scored stocks side by side.",
+    "Opportunity Score orders the list — it is not the probability of profit.",
+    "Pick a timeframe or click a stock to inspect its forecast.",
   ],
   stock: [
-    "A focused view of one stock's calibrated forecast.",
-    "Shows directional probabilities and which recent features pushed the model's answer up or down.",
-    "Switch timeframes above to see whether the short- and long-term pictures agree.",
+    "A focused deep dive on one stock.",
+    "See directional probabilities and which features pushed the model's call.",
+    "Switch timeframes to check if short and daily views agree.",
   ],
   live: [
     "Recent quotes, intraday preview, alerts and background jobs.",
-    "Prices come from a free source and can arrive delayed. Check the badge beside each quote.",
-    "Use this to monitor names you follow, not to time live orders.",
+    "Free quotes can arrive delayed — check the status label beside each price.",
+    "Use this to follow names, not to time live orders.",
   ],
   universe: [
-    "The registry of Nifty 50 symbols available to browse.",
-    "Starring a stock adds it to your watchlist (saved in Postgres when signed in).",
-    "Click any symbol to open its forecast and explainability view.",
+    "Browse the Nifty 50 symbol registry.",
+    "Star any symbol to save it to your watchlist.",
+    "Click a ticker to open its forecast.",
   ],
   paper: [
-    "A risk-free practice portfolio using virtual cash.",
-    "Orders simulate realistic Indian brokerage, STT, stamp duty, GST and slippage — no real orders are ever placed.",
-    "Sign in to test ideas and track realized vs unrealized P&L.",
+    "Practice trading with ₹1,00,000 in virtual cash.",
+    "Models realistic Indian brokerage, STT, stamp duty, GST and slippage.",
+    "No real orders are ever placed.",
   ],
   log: [
-    "An append-only diary of past daily predictions.",
-    "Every forecast is saved before the outcome is known, then matched against what actually happened.",
-    "Use this to audit how often signals were right over time.",
+    "Append-only history of past daily predictions.",
+    "Every call is saved before the outcome is known, then matched with reality.",
+    "Use it to audit real hit rates.",
   ],
   performance: [
-    "How the daily method performed across historical walk-forward replays.",
-    "Includes Indian trading costs and compares against buy-and-hold and cash.",
-    "Past simulated results do not guarantee future performance.",
+    "How the daily model performed in cost-aware historical replays.",
+    "Compares net performance against buy-and-hold and cash.",
+    "Past results do not guarantee future ones.",
   ],
   data: [
-    "Health and freshness of the stored price history and model bundles.",
-    "Stale prices mean forecasts may be outdated or paused.",
-    "Check here if a symbol stops updating.",
+    "Check whether price history and models are up to date.",
+    "Stale prices pause or degrade forecasts.",
+    "Look here if data stops refreshing.",
   ],
   ops: [
-    "Operational health, latency, drift checks and beta readiness criteria.",
-    "Primarily for monitoring and development.",
-    "You can skip this view if you only want stock research.",
+    "API latency, model drift checks and launch readiness.",
+    "Intended for monitoring and development.",
+    "Optional for stock research.",
   ],
 };
 
 export function TabGuide({ tab, onClose }: { tab: NavTab; onClose?: () => void }) {
   const [what, how, todo] = GUIDE[tab];
   return (
-    <aside className="mb-6 flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent-soft/60 px-4 py-3.5 text-[13px] leading-relaxed text-ink-secondary">
+    <aside className="mb-6 flex items-start gap-3 rounded-2xl bg-accent-soft px-4 py-3.5 text-xs leading-relaxed text-ink-secondary">
       <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="font-medium text-ink">{what}</p>
-        <p className="text-xs text-ink-secondary">{how}</p>
-        <p className="text-xs text-accent">{todo}</p>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="font-semibold text-ink">{what}</p>
+        <p>{how}</p>
+        <p className="text-accent">{todo}</p>
       </div>
       {onClose && (
         <button
           onClick={onClose}
-          className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-white/5 hover:text-ink"
+          className="cursor-pointer rounded-full p-1 text-ink-muted hover:text-ink"
           aria-label="Hide guide"
         >
           <X className="h-3.5 w-3.5" />

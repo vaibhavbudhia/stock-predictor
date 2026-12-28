@@ -51,65 +51,50 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-hairline-strong bg-surface p-6 shadow-2xl"
+        className="card-pop w-full max-w-md p-6 sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent ring-1 ring-accent/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent-soft text-accent">
               <Lock className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-ink">
+              <h2 className="font-display text-base font-bold text-ink">
                 {mode === "login" ? "Welcome back" : "Create account"}
               </h2>
-              <p className="text-xs text-ink-muted">
-                Sync watchlists &amp; virtual paper portfolios
-              </p>
+              <p className="text-xs text-ink-muted">Sync watchlists &amp; paper portfolios</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-ink-muted transition hover:bg-white/5 hover:text-ink"
-            aria-label="Close modal"
+            className="cursor-pointer rounded-full p-1.5 text-ink-muted hover:bg-surface-raised hover:text-ink"
+            aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-canvas/80 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={`cursor-pointer rounded-lg py-2 text-xs font-medium transition ${
-              mode === "login"
-                ? "bg-surface-raised text-ink shadow-xs"
-                : "text-ink-muted hover:text-ink-secondary"
-            }`}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={`cursor-pointer rounded-lg py-2 text-xs font-medium transition ${
-              mode === "register"
-                ? "bg-surface-raised text-ink shadow-xs"
-                : "text-ink-muted hover:text-ink-secondary"
-            }`}
-          >
-            Register
-          </button>
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-full bg-surface-raised p-1">
+          {(["login", "register"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setMode(m);
+                setError(null);
+              }}
+              className={`cursor-pointer rounded-full py-2 text-xs font-semibold transition ${
+                mode === m ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {m === "login" ? "Sign in" : "Register"}
+            </button>
+          ))}
         </div>
 
         <form onSubmit={submit} className="mt-5 space-y-3.5">
@@ -156,7 +141,7 @@ export function AuthModal({
           </div>
 
           {error && (
-            <div className="rounded-xl border border-down/25 bg-down-soft px-3.5 py-2.5 text-xs text-down">
+            <div className="rounded-xl bg-down-soft px-3.5 py-2.5 text-xs font-medium text-down">
               {error}
             </div>
           )}
@@ -168,8 +153,7 @@ export function AuthModal({
         </form>
 
         <p className="mt-5 text-[11px] leading-relaxed text-ink-muted">
-          Local dev: set <code className="font-mono text-ink-secondary">MARKETPULSE_JWT_SECRET</code>{" "}
-          to keep tokens valid across restarts. Signed-out watchlists use localStorage.
+          Signed-out watchlists are saved locally in your browser.
         </p>
       </div>
     </div>

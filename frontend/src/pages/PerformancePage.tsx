@@ -39,167 +39,60 @@ export function PerformancePage() {
       .catch(() => setBtDetail(null));
   }, [selectedId]);
 
-  if (loading) return <LoadingCard label="Loading live scorecard and backtests..." />;
+  if (loading) return <LoadingCard label="Loading backtests…" />;
   if (error) return <ErrorCard message={error} />;
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Backtests
+        </h1>
+        <p className="mt-1 text-sm text-ink-secondary">
+          Live tracked scorecard &amp; cost-aware historical replays
+        </p>
+      </div>
+
       {/* Live Track Record */}
-      <section className="card space-y-5 p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">Live tracked performance</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Scored from the append-only prediction log against majority baseline
-          </p>
-        </div>
-
-        {!perf ? (
-          <p className="text-xs text-ink-muted">
-            Database unavailable — start Postgres to load live performance.
-          </p>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <Kpi label="Logged" value={String(perf.total_logged)} />
-              <Kpi label="Resolved" value={String(perf.total_resolved)} />
-              <Kpi label="Coverage" value={pct(perf.coverage)} />
-              <Kpi label="Signal hit rate" value={pct(perf.signal_hit_rate)} accent="text-up" />
-              <Kpi label="Majority base" value={pct(perf.majority_baseline_accuracy)} accent="text-warn" />
-            </div>
-
-            {perf.metrics && (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {[
-                  ["Class accuracy", pct(perf.metrics.accuracy)],
-                  ["Macro F1", perf.metrics.macro_f1.toFixed(3)],
-                  ["Log loss", perf.metrics.log_loss.toFixed(4)],
-                  ["Calibration (ECE)", perf.metrics.ece.toFixed(4)],
-                ].map(([label, val]) => (
-                  <div key={label} className="rounded-xl bg-canvas/55 px-3.5 py-2.5">
-                    <div className="text-[10px] text-ink-muted">{label}</div>
-                    <div className="mt-0.5 font-mono text-sm font-medium text-ink tabular">
-                      {val}
-                    </div>
-                  </div>
-                ))}
+      {perf && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: "Logged calls", value: String(perf.total_logged) },
+            { label: "Resolved", value: String(perf.total_resolved) },
+            { label: "Signal hit rate", value: pct(perf.signal_hit_rate), color: "text-up" },
+            { label: "Baseline", value: pct(perf.majority_baseline_accuracy), color: "text-warn" },
+          ].map((k) => (
+            <div key={k.label} className="card p-5">
+              <div className="text-xs font-medium text-ink-muted">{k.label}</div>
+              <div className={`mt-1.5 font-display text-2xl font-bold tabular ${k.color ?? "text-ink"}`}>
+                {k.value}
               </div>
-            )}
+            </div>
+          ))}
+        </div>
+      )}
 
-            {Object.keys(perf.by_signal).length > 0 && (
-              <SubTable title="By signal">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-hairline">
-                    <tr>
-                      <th className="th-cell pl-0">Signal</th>
-                      <th className="th-cell text-right">Count</th>
-                      <th className="th-cell text-right">Hit rate</th>
-                      <th className="th-cell pr-0 text-right">Mean return</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline font-mono tabular">
-                    {Object.entries(perf.by_signal).map(([sig, row]) => (
-                      <tr key={sig}>
-                        <td className="py-2.5 pr-3 font-sans text-ink">{sig}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">{row.n}</td>
-                        <td className="py-2.5 px-3 text-right text-ink">{pct(row.hit_rate)}</td>
-                        <td className="py-2.5 pl-3 text-right text-ink-secondary">
-                          {pct(row.mean_realized_return)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </SubTable>
-            )}
-
-            {Object.keys(perf.by_symbol).length > 0 && (
-              <SubTable title="By symbol">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-hairline">
-                    <tr>
-                      <th className="th-cell pl-0">Symbol</th>
-                      <th className="th-cell text-right">Resolved</th>
-                      <th className="th-cell text-right">Class acc</th>
-                      <th className="th-cell text-right">Actionable</th>
-                      <th className="th-cell pr-0 text-right">Hit rate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline font-mono tabular">
-                    {Object.entries(perf.by_symbol).map(([sym, row]) => (
-                      <tr key={sym}>
-                        <td className="py-2.5 pr-3 font-sans text-ink">{sym}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">{row.n}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">
-                          {pct(row.class_accuracy)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">
-                          {row.actionable_n}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right text-ink">
-                          {pct(row.signal_hit_rate)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </SubTable>
-            )}
-
-            {Object.keys(perf.by_model_version).length > 0 && (
-              <SubTable title="By model version">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-hairline">
-                    <tr>
-                      <th className="th-cell pl-0">Model version</th>
-                      <th className="th-cell text-right">Resolved</th>
-                      <th className="th-cell text-right">Class acc</th>
-                      <th className="th-cell text-right">Log loss</th>
-                      <th className="th-cell pr-0 text-right">Hit rate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline font-mono tabular">
-                    {Object.entries(perf.by_model_version).map(([mv, row]) => (
-                      <tr key={mv}>
-                        <td className="py-2.5 pr-3 text-accent">{mv}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">{row.n}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">
-                          {pct(row.class_accuracy)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">
-                          {row.mean_log_loss.toFixed(4)}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right text-ink">
-                          {pct(row.signal_hit_rate)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </SubTable>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* Saved Backtests */}
-      <section className="card space-y-5 p-5">
+      {/* Backtest Report */}
+      <section className="card space-y-6 p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Cost-aware backtest reports</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Saved walk-forward simulations after Indian brokerage &amp; taxes
-            </p>
+            <h2 className="font-display text-base font-bold text-ink">Walk-forward simulation</h2>
+            {btDetail && (
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {btDetail.period_start} to {btDetail.period_end} · {btDetail.cost_model.name} (
+                {btDetail.cost_model.round_trip_bps.toFixed(1)} bps RT)
+              </p>
+            )}
           </div>
           {bts.length > 0 && (
             <select
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              aria-label="Select backtest run"
-              className="control max-w-full px-3 py-2 font-mono text-xs sm:max-w-xs"
+              className="control max-w-full rounded-full px-3.5 py-2 text-xs sm:max-w-xs"
             >
               {bts.map((b) => (
                 <option key={b.run_id} value={b.run_id}>
-                  {b.run_id} • {b.model_name} • {b.cost_preset}
+                  {b.model_name} · {b.cost_preset} · {b.run_id}
                 </option>
               ))}
             </select>
@@ -208,19 +101,14 @@ export function PerformancePage() {
 
         {bts.length === 0 ? (
           <EmptyCard
-            title="No saved backtest reports yet"
-            message="Run: python -m marketpulse.services.cli_backtest --source db --model xgboost --cost-preset india_delivery"
+            title="No saved backtests yet"
+            message="Run cli_backtest to generate a walk-forward report."
           />
         ) : btDetail ? (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas/55 px-4 py-3 text-xs">
-              <span className="font-mono text-ink-secondary">
-                {btDetail.model_name} • {btDetail.period_start} to {btDetail.period_end} •{" "}
-                {btDetail.cost_model.name} ({btDetail.cost_model.round_trip_bps.toFixed(2)} bps RT)
-              </span>
-              <span className="rounded-md bg-warn-soft px-2 py-0.5 font-medium text-warn">
-                {btDetail.verdict}
-              </span>
+          <div className="space-y-6">
+            <div className="flex items-center justify-between gap-2 rounded-2xl bg-warn-soft px-4 py-2.5 text-xs font-semibold text-warn">
+              <span>Verdict: {btDetail.verdict}</span>
+              <span className="font-mono">{btDetail.summary.n_trades} trades</span>
             </div>
 
             <EquityCurveChart data={btDetail.equity_curve} />
@@ -230,31 +118,33 @@ export function PerformancePage() {
                 <thead className="border-b border-hairline">
                   <tr>
                     <th className="th-cell pl-0">Strategy</th>
-                    <th className="th-cell text-right">Total ret</th>
+                    <th className="th-cell text-right">Return</th>
                     <th className="th-cell text-right">CAGR</th>
                     <th className="th-cell text-right">Sharpe</th>
                     <th className="th-cell text-right">Max DD</th>
-                    <th className="th-cell pr-0 text-right">Ending capital</th>
+                    <th className="th-cell pr-0 text-right">Ending</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline font-mono tabular">
                   {(
                     [
                       ["Net (after costs)", btDetail.strategies.net],
-                      ["Gross (zero cost)", btDetail.strategies.gross],
-                      ["Buy & Hold (eq. wt)", btDetail.strategies.buy_and_hold_eq_weight],
-                      ["No-Trade (cash)", btDetail.strategies.no_trade_cash],
+                      ["Gross", btDetail.strategies.gross],
+                      ["Buy & Hold", btDetail.strategies.buy_and_hold_eq_weight],
+                      ["Cash", btDetail.strategies.no_trade_cash],
                     ] as const
                   ).map(([label, m]) => (
                     <tr key={label}>
-                      <td className="py-2.5 pr-3 font-sans text-ink">{label}</td>
-                      <td className="py-2.5 px-3 text-right text-ink">{pct(m.total_return)}</td>
-                      <td className="py-2.5 px-3 text-right text-ink-secondary">{pct(m.cagr)}</td>
-                      <td className="py-2.5 px-3 text-right text-ink-secondary">
+                      <td className="py-3 pr-3 font-sans text-sm font-medium text-ink">{label}</td>
+                      <td className="py-3 px-3 text-right font-semibold text-ink">
+                        {pct(m.total_return)}
+                      </td>
+                      <td className="py-3 px-3 text-right text-ink-secondary">{pct(m.cagr)}</td>
+                      <td className="py-3 px-3 text-right text-ink-secondary">
                         {m.sharpe.toFixed(2)}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-down">{pct(m.max_drawdown)}</td>
-                      <td className="py-2.5 pl-3 text-right text-ink">
+                      <td className="py-3 px-3 text-right text-down">{pct(m.max_drawdown)}</td>
+                      <td className="py-3 pl-3 text-right text-ink">
                         {m.ending_capital.toLocaleString("en-IN")}
                       </td>
                     </tr>
@@ -263,91 +153,50 @@ export function PerformancePage() {
               </table>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <Kpi label="Trades" value={String(btDetail.summary.n_trades)} />
-              <Kpi
-                label="Cost drag"
-                value={`${btDetail.summary.total_cost_drag_pct.toFixed(2)}%`}
-                accent="text-down"
-              />
-              <Kpi label="Active days" value={`${btDetail.summary.active_days_pct.toFixed(1)}%`} />
-              <Kpi
-                label="Avg exposure"
-                value={`${btDetail.summary.avg_exposure_pct.toFixed(1)}%`}
-              />
-              <Kpi label="Profit factor" value={btDetail.summary.profit_factor.toFixed(2)} />
-            </div>
-
             {btDetail.regimes.length > 0 && (
-              <SubTable title="Performance by market regime">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-hairline">
-                    <tr>
-                      <th className="th-cell pl-0">Regime</th>
-                      <th className="th-cell text-right">Days</th>
-                      <th className="th-cell text-right">Exposure</th>
-                      <th className="th-cell text-right">Net ret</th>
-                      <th className="th-cell text-right">Net Sharpe</th>
-                      <th className="th-cell pr-0 text-right">Buy &amp; Hold</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline font-mono tabular">
-                    {btDetail.regimes.map((r) => (
-                      <tr key={r.regime}>
-                        <td className="py-2.5 pr-3 font-sans capitalize text-ink">{r.regime}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">{r.n_days}</td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">
-                          {r.exposure_pct.toFixed(2)}%
-                        </td>
-                        <td
-                          className={`py-2.5 px-3 text-right ${
-                            r.net_total_return >= 0 ? "text-up" : "text-down"
-                          }`}
-                        >
-                          {pct(r.net_total_return)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-ink-secondary">
-                          {r.net_sharpe.toFixed(2)}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right text-ink-secondary">
-                          {pct(r.bh_total_return)}
-                        </td>
+              <div className="border-t border-hairline pt-5">
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  By market regime
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-hairline">
+                      <tr>
+                        <th className="th-cell pl-0">Regime</th>
+                        <th className="th-cell text-right">Days</th>
+                        <th className="th-cell text-right">Net ret</th>
+                        <th className="th-cell text-right">Sharpe</th>
+                        <th className="th-cell pr-0 text-right">Buy &amp; Hold</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </SubTable>
+                    </thead>
+                    <tbody className="divide-y divide-hairline font-mono tabular">
+                      {btDetail.regimes.map((r) => (
+                        <tr key={r.regime}>
+                          <td className="py-2.5 pr-3 font-sans capitalize text-ink">{r.regime}</td>
+                          <td className="py-2.5 px-3 text-right text-ink-secondary">{r.n_days}</td>
+                          <td
+                            className={`py-2.5 px-3 text-right font-semibold ${
+                              r.net_total_return >= 0 ? "text-up" : "text-down"
+                            }`}
+                          >
+                            {pct(r.net_total_return)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-ink-secondary">
+                            {r.net_sharpe.toFixed(2)}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right text-ink-secondary">
+                            {pct(r.bh_total_return)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
-
-            <p className="border-t border-hairline pt-3 text-[11px] text-ink-muted">
-              Turnover: {btDetail.summary.total_turnover.toFixed(2)}x • Gross-to-net gap:{" "}
-              {btDetail.summary.cost_drag_return_gap_pct.toFixed(2)} pp • Liquidity-capped:{" "}
-              {btDetail.summary.liquidity_capped_orders} • Position-day win rate:{" "}
-              {pct(btDetail.summary.position_day_win_rate)}
-            </p>
           </div>
         ) : null}
       </section>
-    </div>
-  );
-}
-
-function Kpi({ label, value, accent = "text-ink" }: { label: string; value: string; accent?: string }) {
-  return (
-    <div className="rounded-xl bg-canvas/55 px-3.5 py-3">
-      <div className="text-[11px] text-ink-muted">{label}</div>
-      <div className={`mt-1 font-mono text-lg font-semibold tabular ${accent}`}>{value}</div>
-    </div>
-  );
-}
-
-function SubTable({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="border-t border-hairline pt-4">
-      <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-        {title}
-      </div>
-      <div className="overflow-x-auto">{children}</div>
     </div>
   );
 }

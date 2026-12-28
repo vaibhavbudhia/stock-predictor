@@ -1,19 +1,21 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   BarChart3,
+  ChevronDown,
   Database,
   Globe,
   HelpCircle,
   History,
   Layers,
   LineChart,
-  LogIn,
   LogOut,
   Menu,
+  Moon,
   Radar,
   Radio,
   ShieldCheck,
+  Sun,
   User,
   Wallet,
   X,
@@ -35,48 +37,50 @@ export type NavTab =
   | "data"
   | "ops";
 
-type NavItem = { id: NavTab; label: string; icon: typeof Activity };
+type NavItem = { id: NavTab; label: string; desc?: string; icon: typeof Activity };
 
-const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
-  {
-    title: "Markets",
-    items: [
-      { id: "multi", label: "Nifty 500", icon: Layers },
-      { id: "scanner", label: "Scanner", icon: Radar },
-      { id: "stock", label: "Stock & XAI", icon: LineChart },
-      { id: "live", label: "Live & Alerts", icon: Radio },
-      { id: "universe", label: "Universe", icon: Globe },
-    ],
-  },
-  {
-    title: "Practice & History",
-    items: [
-      { id: "paper", label: "Paper Trade", icon: Wallet },
-      { id: "log", label: "Prediction Log", icon: History },
-      { id: "performance", label: "Backtests", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "System",
-    items: [
-      { id: "data", label: "Data & Models", icon: Database },
-      { id: "ops", label: "Ops & Beta", icon: ShieldCheck },
-    ],
-  },
+const PRIMARY_NAV: NavItem[] = [
+  { id: "multi", label: "Nifty 500", icon: Layers },
+  { id: "scanner", label: "Scanner", icon: Radar },
+  { id: "live", label: "Live", icon: Radio },
+  { id: "paper", label: "Paper", icon: Wallet },
+  { id: "performance", label: "Backtests", icon: BarChart3 },
 ];
 
-const TAB_META: Record<NavTab, { title: string; subtitle: string }> = {
-  multi: { title: "Nifty 500 Signals", subtitle: "Multi-timeframe outlook across the index" },
-  scanner: { title: "Market Scanner", subtitle: "Ranked universe with calibrated probabilities" },
-  stock: { title: "Stock & Explainability", subtitle: "Forecast breakdown and feature drivers" },
-  live: { title: "Live & Alerts", subtitle: "Real-time stream, intraday preview & job runner" },
-  universe: { title: "Universe Registry", subtitle: "Browse Nifty 50 symbols and watchlists" },
-  paper: { title: "Paper Trading", subtitle: "Risk-free virtual portfolio with Indian costs" },
-  log: { title: "Prediction Log", subtitle: "Append-only daily forecast diary" },
-  performance: { title: "Performance & Backtests", subtitle: "Live scorecard & walk-forward replays" },
-  data: { title: "Data & Models", subtitle: "Freshness status and saved model registry" },
-  ops: { title: "Ops & Readiness", subtitle: "Telemetry, drift checks & beta checklist" },
-};
+const MORE_NAV: NavItem[] = [
+  { id: "stock", label: "Stock & XAI", desc: "Single-stock forecast & drivers", icon: LineChart },
+  { id: "universe", label: "Universe", desc: "Browse Nifty 50 registry", icon: Globe },
+  { id: "log", label: "Prediction Log", desc: "Past daily forecasts & hits", icon: History },
+  { id: "data", label: "Data & Models", desc: "Freshness & model bundles", icon: Database },
+  { id: "ops", label: "Ops & Beta", desc: "Metrics, drift & readiness", icon: ShieldCheck },
+];
+
+const ALL_NAV = [...PRIMARY_NAV, ...MORE_NAV];
+
+function useTheme() {
+  const [dark, setDark] = useState(() => {
+    try {
+      return document.documentElement.classList.contains("dark");
+    } catch {
+      return false;
+    }
+  });
+
+  const toggle = () => {
+    setDark((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        localStorage.setItem("mp-theme", next ? "dark" : "light");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  return { dark, toggle };
+}
 
 export function Layout({
   activeTab,
@@ -100,254 +104,283 @@ export function Layout({
   children: ReactNode;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const { dark, toggle: toggleTheme } = useTheme();
 
   const dbOk = health?.database_status === "ok";
-  const dbShort = !health ? "Offline" : dbOk ? `${health.models_available} model${health.models_available === 1 ? "" : "s"}` : "DB issue";
-  const meta = TAB_META[activeTab];
+  const moreActive = MORE_NAV.some((item) => item.id === activeTab);
 
-  // Close mobile drawer on Escape
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drawerOpen]);
-
-  // Collapse guide cleanly when switching tabs
   useEffect(() => {
     setShowGuide(false);
+    setMoreOpen(false);
+    setDrawerOpen(false);
   }, [activeTab]);
 
-  const handleSelect = (tab: NavTab) => {
-    onNavigate(tab);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDrawerOpen(false);
+        setMoreOpen(false);
+      }
+    };
+    const onClick = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, []);
+
+  const pick = (id: NavTab) => {
+    onNavigate(id);
+    setMoreOpen(false);
     setDrawerOpen(false);
   };
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col">
-      {/* Brand */}
-      <div className="flex h-16 shrink-0 items-center justify-between px-5">
-        <button
-          onClick={() => handleSelect("multi")}
-          className="flex cursor-pointer items-center gap-2.5 text-left"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent ring-1 ring-accent/25">
-            <Activity className="h-4 w-4" />
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      {/* Airy Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-hairline bg-surface/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          {/* Left: Brand */}
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-surface-raised hover:text-ink lg:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => pick("multi")}
+              className="flex cursor-pointer items-center gap-2.5"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-ink shadow-xs">
+                <Activity className="h-4 w-4" strokeWidth={2.5} />
+              </div>
+              <span className="font-display text-[15px] font-bold tracking-tight text-ink">
+                MarketPulse
+              </span>
+            </button>
           </div>
-          <div>
-            <div className="text-[14px] font-semibold tracking-tight text-ink">MarketPulse</div>
-            <div className="text-[10px] font-medium tracking-wide text-ink-muted">
-              EQUITY RESEARCH
-            </div>
-          </div>
-        </button>
-        <button
-          onClick={() => setDrawerOpen(false)}
-          className="cursor-pointer rounded-lg p-1.5 text-ink-muted hover:bg-white/5 hover:text-ink lg:hidden"
-          aria-label="Close navigation"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
 
-      {/* Nav Groups */}
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3" aria-label="Primary navigation">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.title}>
-            <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted/80">
-              {group.title}
+          {/* Center: Clean Floating Pill Nav (Desktop) */}
+          <nav
+            className="hidden items-center gap-1 rounded-full bg-surface-raised p-1 lg:flex"
+            aria-label="Primary"
+          >
+            {PRIMARY_NAV.map(({ id, label }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => pick(id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+                    active
+                      ? "bg-surface text-ink shadow-xs"
+                      : "text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  {label}
+                  {id === "live" && unreadAlerts > 0 && (
+                    <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-down px-1 text-[10px] font-semibold text-white">
+                      {unreadAlerts}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* More Dropdown */}
+            <div ref={moreRef} className="relative">
+              <button
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+                  moreActive || moreOpen
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                {moreActive
+                  ? MORE_NAV.find((m) => m.id === activeTab)?.label
+                  : "More"}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition ${moreOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {moreOpen && (
+                <div className="card-pop absolute right-0 mt-2.5 w-64 p-2">
+                  {MORE_NAV.map(({ id, label, desc, icon: Icon }) => {
+                    const active = activeTab === id;
+                    return (
+                      <button
+                        key={id}
+                        onClick={() => pick(id)}
+                        className={`flex w-full cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+                          active ? "bg-accent-soft text-accent" : "hover:bg-surface-hover"
+                        }`}
+                      >
+                        <Icon
+                          className={`mt-0.5 h-4 w-4 shrink-0 ${
+                            active ? "text-accent" : "text-ink-muted"
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className={`text-xs font-semibold ${active ? "text-accent" : "text-ink"}`}>
+                            {label}
+                          </div>
+                          {desc && <div className="text-[11px] text-ink-muted">{desc}</div>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <div className="space-y-0.5">
-              {group.items.map(({ id, label, icon: Icon }) => {
+          </nav>
+
+          {/* Right: Calm Utilities */}
+          <div className="flex items-center gap-1.5">
+            <span
+              className="mr-1 hidden h-2 w-2 rounded-full sm:inline-block"
+              title={
+                !health
+                  ? "API offline"
+                  : dbOk
+                    ? `Connected • ${health.models_available} model(s) • WS ${streamStatus}`
+                    : `DB issue: ${health.database_status}`
+              }
+              style={{ backgroundColor: dbOk ? "var(--mp-up)" : "var(--mp-down)" }}
+            />
+
+            <button
+              onClick={() => setShowGuide((v) => !v)}
+              aria-label="How this page works"
+              title="How this page works"
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition ${
+                showGuide
+                  ? "bg-accent-soft text-accent"
+                  : "text-ink-secondary hover:bg-surface-raised hover:text-ink"
+              }`}
+            >
+              <HelpCircle className="h-[18px] w-[18px]" />
+            </button>
+
+            <button
+              onClick={toggleTheme}
+              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+              title={dark ? "Light mode" : "Dark mode"}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-secondary transition hover:bg-surface-raised hover:text-ink"
+            >
+              {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            </button>
+
+            {user ? (
+              <div className="ml-1 inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-2.5 py-1">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-accent">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+                <span className="hidden max-w-[100px] truncate text-xs font-medium text-ink sm:inline">
+                  {user.display_name}
+                </span>
+                <button
+                  onClick={onLogout}
+                  className="cursor-pointer rounded-full p-1 text-ink-muted hover:text-down"
+                  title="Sign out"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button onClick={onOpenAuth} className="btn-primary ml-1">
+                Sign in
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-2xl">
+            <div className="flex h-16 items-center justify-between border-b border-hairline px-5">
+              <span className="font-display text-sm font-bold text-ink">MarketPulse</span>
+              <button
+                onClick={() => setDrawerOpen(false)}
+                className="cursor-pointer rounded-full p-1.5 text-ink-muted hover:bg-surface-raised"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+              {ALL_NAV.map(({ id, label, icon: Icon }) => {
                 const active = activeTab === id;
                 return (
                   <button
                     key={id}
-                    onClick={() => handleSelect(id)}
-                    aria-current={active ? "page" : undefined}
-                    className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition ${
+                    onClick={() => pick(id)}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                       active
-                        ? "bg-accent-soft text-ink shadow-[inset_0_0_0_1px_rgba(96,165,250,0.22)]"
-                        : "text-ink-secondary hover:bg-white/[0.04] hover:text-ink"
+                        ? "bg-accent-soft text-accent"
+                        : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
                     }`}
                   >
-                    <Icon
-                      className={`h-4 w-4 shrink-0 transition ${
-                        active ? "text-accent" : "text-ink-muted group-hover:text-ink-secondary"
-                      }`}
-                    />
-                    <span className="truncate">{label}</span>
+                    <Icon className="h-4 w-4" />
+                    <span>{label}</span>
                     {id === "live" && unreadAlerts > 0 && (
-                      <span className="ml-auto rounded-full bg-down px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-slate-950">
+                      <span className="ml-auto rounded-full bg-down px-1.5 py-0.5 text-[10px] font-semibold text-white">
                         {unreadAlerts}
                       </span>
                     )}
                   </button>
                 );
               })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      {/* Bottom status + account */}
-      <div className="shrink-0 space-y-3 border-t border-hairline p-3.5">
-        <div className="grid grid-cols-2 gap-1.5">
-          <div
-            className="flex items-center gap-1.5 rounded-lg bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-ink-secondary"
-            title={
-              !health
-                ? "API offline"
-                : dbOk
-                  ? `Database connected • ${health.models_available} model(s)`
-                  : `Database: ${health.database_status}`
-            }
-          >
-            <span
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                dbOk ? "bg-up" : "bg-down"
-              }`}
-            />
-            <span className="truncate">{dbShort}</span>
-          </div>
-          <div
-            className="flex items-center gap-1.5 rounded-lg bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-ink-secondary"
-            title={`WebSocket stream: ${streamStatus}`}
-          >
-            <span
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                streamStatus === "live" ? "bg-accent" : "bg-ink-muted"
-              }`}
-            />
-            <span className="truncate capitalize">WS {streamStatus}</span>
-          </div>
-        </div>
-
-        {user ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.035] px-3 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                <User className="h-3.5 w-3.5" />
-              </div>
-              <div className="min-w-0">
-                <div className="truncate text-xs font-medium text-ink">{user.display_name}</div>
-                <div className="truncate text-[10px] text-ink-muted">{user.email}</div>
+            </nav>
+            <div className="border-t border-hairline px-5 py-3.5 text-xs text-ink-muted">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: dbOk ? "var(--mp-up)" : "var(--mp-down)" }}
+                />
+                <span>
+                  {!health ? "API offline" : dbOk ? `Connected • WS ${streamStatus}` : "DB issue"}
+                </span>
               </div>
             </div>
-            <button
-              onClick={onLogout}
-              className="cursor-pointer rounded-lg p-1.5 text-ink-muted transition hover:bg-down-soft hover:text-down"
-              title="Sign out"
-              aria-label="Sign out"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => {
-              setDrawerOpen(false);
-              onOpenAuth();
-            }}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-hairline-strong bg-white/[0.035] px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/[0.07]"
-          >
-            <LogIn className="h-3.5 w-3.5 text-accent" />
-            Sign in / Register
-          </button>
-        )}
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="min-h-screen bg-canvas text-ink">
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-hairline bg-surface/95 lg:block">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="fixed inset-y-0 left-0 w-68 max-w-[85vw] border-r border-hairline-strong bg-surface shadow-2xl">
-            {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Main Column */}
-      <div className="flex min-h-screen flex-col lg:pl-60">
-        {/* Slim Sticky Header */}
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-hairline bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-surface text-ink-secondary hover:text-ink lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-[15px] font-semibold tracking-tight text-ink sm:text-base">
-                {meta.title}
-              </h1>
-              <p className="hidden truncate text-xs text-ink-muted sm:block">{meta.subtitle}</p>
-            </div>
-          </div>
+      {/* Main Content */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 sm:py-9">
+        {showGuide && <TabGuide tab={activeTab} onClose={() => setShowGuide(false)} />}
+        {children}
+      </main>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Quick status dot on smaller screens */}
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[11px] text-ink-secondary lg:hidden"
-              title={dbOk ? "API & DB connected" : "API offline"}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${dbOk ? "bg-up" : "bg-down"}`} />
-              <span className="hidden sm:inline">{dbOk ? "Online" : "Offline"}</span>
-            </span>
-
-            <button
-              onClick={() => setShowGuide((v) => !v)}
-              aria-expanded={showGuide}
-              className={`btn-ghost ${showGuide ? "bg-accent-soft text-accent" : ""}`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Guide</span>
-            </button>
-
-            {!user && (
-              <button onClick={onOpenAuth} className="btn-secondary lg:hidden">
-                <LogIn className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign in</span>
-              </button>
-            )}
-          </div>
-        </header>
-
-        {/* Scrollable Content */}
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
-          {showGuide && <TabGuide tab={activeTab} onClose={() => setShowGuide(false)} />}
-          {children}
-        </main>
-
-        {/* Quiet Research Disclosure Footer */}
-        <footer className="mt-auto border-t border-hairline px-4 py-4 sm:px-6 lg:px-8">
-          <div className="mx-auto flex max-w-[1320px] flex-col gap-1 text-[11px] leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              <strong className="font-medium text-ink-secondary">Research only:</strong> Statistical
-              estimates from free delayed data (yfinance) — not investment advice or SEBI-registered
-              recommendations.
-            </span>
-            <span className="shrink-0">Opportunity Score ≠ probability of profit</span>
-          </div>
-        </footer>
-      </div>
+      {/* Whisper-quiet Footer */}
+      <footer className="mt-auto border-t border-hairline bg-surface/60 px-4 py-5 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-1 text-[11px] text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            Research estimates only — powered by delayed free data (yfinance). Not investment advice.
+          </span>
+          <span>Opportunity Score ≠ probability of profit</span>
+        </div>
+      </footer>
     </div>
   );
 }

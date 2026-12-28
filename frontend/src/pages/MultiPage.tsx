@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, RefreshCw, Search, Zap } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronRight, RefreshCw, Search, Zap } from "lucide-react";
 import { BigMoveBadge, type BigReport } from "../components/BigMove";
 import { ProbabilityBar } from "../components/ProbabilityBar";
 import { EmptyCard, ErrorCard, LoadingCard } from "../components/StatusBanner";
@@ -14,22 +14,69 @@ type Data = {
   signals: Record<string, Record<string, Cell>>;
 };
 
-const TFS = ["5m", "15m", "1h", "1d"];
-const TF_LABEL: Record<string, string> = { "5m": "5 min", "15m": "15 min", "1h": "1 hour", "1d": "1 day" };
+const TFS = ["5m", "15m", "1h", "1d"] as const;
+type TfFilter = "all" | (typeof TFS)[number];
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 40;
 
-function signalChip(signal: string): { wrap: string; dot: string } {
-  if (signal === "Up") return { wrap: "bg-up-soft text-up", dot: "bg-up" };
-  if (signal === "Down") return { wrap: "bg-down-soft text-down", dot: "bg-down" };
-  if (signal === "Sideways") return { wrap: "bg-warn-soft text-warn", dot: "bg-warn" };
-  if (signal === "Stale") return { wrap: "bg-white/[0.04] text-ink-muted", dot: "bg-ink-muted" };
-  return { wrap: "bg-white/[0.05] text-ink-secondary", dot: "bg-ink-muted/70" };
+function SignalPill({ cell }: { cell?: Cell }) {
+  if (!cell) return <span className="text-xs text-ink-muted">—</span>;
+
+  const tooltip = cell.probs
+    ? `${cell.candle} • Down ${Math.round(cell.probs[0] * 100)}% · Flat ${Math.round(cell.probs[1] * 100)}% · Up ${Math.round(cell.probs[2] * 100)}%`
+    : cell.candle;
+
+  if (cell.signal === "Up") {
+    return (
+      <span
+        title={tooltip}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-up-soft px-2.5 py-1 text-xs font-semibold text-up tabular"
+      >
+        <ArrowUpRight className="h-3.5 w-3.5" />
+        Up {Math.round(cell.confidence * 100)}%
+      </span>
+    );
+  }
+  if (cell.signal === "Down") {
+    return (
+      <span
+        title={tooltip}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-down-soft px-2.5 py-1 text-xs font-semibold text-down tabular"
+      >
+        <ArrowDownRight className="h-3.5 w-3.5" />
+        Down {Math.round(cell.confidence * 100)}%
+      </span>
+    );
+  }
+  if (cell.signal === "Sideways") {
+    return (
+      <span
+        title={tooltip}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn tabular"
+      >
+        <ArrowRight className="h-3 w-3" />
+        Flat
+      </span>
+    );
+  }
+  if (cell.signal === "Stale") {
+    return (
+      <span title={tooltip} className="text-[11px] font-medium text-ink-muted/80">
+        Stale
+      </span>
+    );
+  }
+  return (
+    <span title={tooltip} className="text-xs text-ink-muted">
+      —
+    </span>
+  );
 }
 
 export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [query, setQuery] = useState("");
+  const [tfView, setTfView] = useState<TfFilter>("all");
   const [error, setError] = useState(false);
   const [asked, setAsked] = useState(0);
   const [note, setNote] = useState("");
@@ -40,7 +87,7 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
     fetch(`${BASE}/api/v1/multi/refresh`, { method: "POST" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((r) => {
-        setNote(r.refreshing ? "" : "Just refreshed — try again in a minute.");
+        setNote(r.refreshing ? "" : "Already fresh — try again in a minute.");
         setAsked((n) => n + 1);
       })
       .catch(() => setNote("Refresh failed. Please try again."));
@@ -59,10 +106,9 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
     return () => window.clearInterval(id);
   }, [asked]);
 
-  // Reset visible window when search/filter changes
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [query, onlyBig]);
+  }, [query, onlyBig, tfView]);
 
   const isBig = (s: string) => {
     const c = data?.signals["1d"]?.[s];
@@ -74,10 +120,7 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
     return [...new Set(TFS.flatMap((t) => Object.keys(data.signals[t] ?? {})))];
   }, [data]);
 
-  const bigCount = useMemo(
-    () => allSymbols.filter((s) => isBig(s)).length,
-    [allSymbols, data]
-  );
+  const bigCount = useMemo(() => allSymbols.filter((s) => isBig(s)).length, [allSymbols, data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toUpperCase();
@@ -91,297 +134,256 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
   if (error && !data) {
     return (
       <ErrorCard
-        title="Could not reach the signal feed"
-        message="Unable to load /api/v1/multi/signals. Make sure the backend service (marketpulse.multi.app) is running."
+        title="Signal feed offline"
+        message="Could not reach /api/v1/multi/signals. Start marketpulse.multi.app and refresh."
       />
     );
   }
-  if (!data) return <LoadingCard label="Loading Nifty 500 signals..." />;
+  if (!data) return <LoadingCard label="Loading Nifty 500..." />;
   if (!data.updated) {
     return (
-      <div className="card flex flex-col items-center justify-center px-6 py-16 text-center">
-        <p className="text-sm font-medium text-ink">
-          {data.refreshing ? "Fetching signals — this can take a few minutes." : "No signals generated yet."}
+      <div className="card flex flex-col items-center justify-center px-6 py-20 text-center">
+        <h2 className="font-display text-lg font-bold text-ink">
+          {data.refreshing ? "Fetching fresh signals…" : "No signals yet"}
+        </h2>
+        <p className="mt-1.5 text-sm text-ink-muted">
+          This can take a minute the first time.
         </p>
-        <p className="mt-1 text-xs text-ink-muted">
-          Click refresh to pull the latest market data and compute multi-timeframe probabilities.
-        </p>
-        <button onClick={refresh} disabled={data.refreshing} className="btn-primary mt-5">
+        <button onClick={refresh} disabled={data.refreshing} className="btn-primary mt-6">
           <RefreshCw className={`h-3.5 w-3.5 ${data.refreshing ? "animate-spin" : ""}`} />
-          {data.refreshing ? "Refreshing..." : "Refresh now"}
+          {data.refreshing ? "Refreshing…" : "Refresh now"}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      {/* Compact KPI Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="card px-4 py-3.5">
-          <div className="text-[11px] text-ink-muted">Stocks tracked</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-ink tabular">
-            {allSymbols.length}
-          </div>
+    <div className="space-y-6">
+      {/* Clean Hero Header — zero boxy KPI clutter */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Nifty 500
+          </h1>
+          <p className="mt-1 text-sm text-ink-secondary">
+            {allSymbols.length} stocks · Updated {data.updated} IST
+            {data.refreshing && <span className="ml-2 text-accent">Refreshing…</span>}
+            {error && <span className="ml-2 text-warn">Showing cached snapshot</span>}
+          </p>
         </div>
-        <div className="card px-4 py-3.5">
-          <div className="text-[11px] text-ink-muted">Big move flagged</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-warn tabular">
-            {data.bigmove ? bigCount : "—"}
-          </div>
-        </div>
-        <div className="card px-4 py-3.5">
-          <div className="text-[11px] text-ink-muted">Last updated (IST)</div>
-          <div className="mt-1 truncate font-mono text-sm font-medium text-ink tabular">
-            {data.updated}
-          </div>
-        </div>
-        <div className="card px-4 py-3.5">
-          <div className="text-[11px] text-ink-muted">Data source</div>
-          <div className="mt-1 truncate text-sm font-medium text-ink-secondary">
-            {data.source ?? "Yahoo (delayed)"}
-          </div>
-        </div>
+
+        <button onClick={refresh} disabled={data.refreshing} className="btn-secondary self-start sm:self-auto">
+          <RefreshCw className={`h-3.5 w-3.5 ${data.refreshing ? "animate-spin" : ""}`} />
+          {data.refreshing ? "Refreshing" : "Refresh"}
+        </button>
       </div>
 
-      {/* Notices */}
-      {(error || note) && (
-        <div
-          role="status"
-          className={`rounded-xl px-4 py-2.5 text-xs ${
-            error
-              ? "border border-warn/25 bg-warn-soft text-warn"
-              : "border border-hairline bg-surface-raised text-ink-secondary"
-          }`}
-        >
-          {error ? "Connection interrupted — showing the most recent snapshot." : note}
+      {note && (
+        <div role="status" className="rounded-2xl bg-accent-soft px-4 py-2.5 text-xs font-medium text-accent">
+          {note}
         </div>
       )}
 
-      {/* Calm Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Minimal Search + Filter Row */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search stocks"
-              placeholder="Search ticker (e.g. TCS, INFY)..."
-              className="control w-full py-2 pr-3 pl-9 text-xs"
+              placeholder="Search any stock…"
+              className="control w-full rounded-full py-2.5 pr-4 pl-10"
             />
           </div>
 
-          {data.bigmove ? (
+          {data.bigmove && (
             <button
               type="button"
               onClick={() => setOnlyBig((v) => !v)}
               aria-pressed={onlyBig}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                 onlyBig
-                  ? "border-warn/40 bg-warn-soft text-warn"
+                  ? "border-warn/30 bg-warn-soft text-warn"
                   : "border-hairline-strong bg-surface text-ink-secondary hover:text-ink"
               }`}
             >
-              <Zap className="h-3.5 w-3.5" />
-              Big move only
-              <span className="ml-0.5 rounded bg-black/25 px-1.5 py-0.2 font-mono text-[10px]">
-                {bigCount}
-              </span>
+              <Zap className={`h-3.5 w-3.5 ${onlyBig ? "fill-current" : ""}`} />
+              Big moves
+              <span className="ml-0.5 font-mono opacity-75">{bigCount}</span>
             </button>
-          ) : (
-            <span className="text-xs text-ink-muted">Big-move alerts pending</span>
           )}
         </div>
 
-        <button
-          onClick={refresh}
-          disabled={data.refreshing}
-          className="btn-primary shrink-0 self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${data.refreshing ? "animate-spin" : ""}`} />
-          {data.refreshing ? "Refreshing..." : "Refresh signals"}
-        </button>
+        {/* Clean Timeframe Switch */}
+        <div className="inline-flex self-start rounded-full bg-surface-raised p-1 md:self-auto">
+          {(["all", ...TFS] as TfFilter[]).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTfView(t)}
+              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                tfView === t ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {t === "all" ? "All" : t}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Results count & tiny legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-        <span>
-          Showing <span className="font-medium text-ink-secondary">{shown.length}</span> of{" "}
-          <span className="font-medium text-ink-secondary">{filtered.length}</span> stocks
-        </span>
-        <span className="hidden sm:inline">
-          Click a symbol to inspect • “No signal” = low confidence • “Stale” = outdated price
-        </span>
-      </div>
-
+      {/* Results */}
       {filtered.length === 0 ? (
         <EmptyCard
-          title="No matching stocks"
-          message="Try clearing the search box or turning off the big-move filter."
+          title="No stocks found"
+          message="Try another ticker or turn off the Big moves filter."
         />
-      ) : (
+      ) : tfView === "all" ? (
+        /* Ultra-clean Multi-Timeframe Card List — zero number soup! */
         <>
-          {/* Desktop Table */}
           <div className="card hidden overflow-hidden md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-hairline bg-white/[0.015]">
-                  <tr>
-                    <th className="th-cell sticky left-0 z-10 bg-surface">Stock</th>
-                    {TFS.map((t) => {
-                      const r = data.timeframes[t];
-                      return (
-                        <th key={t} className="th-cell">
-                          <div className="text-ink-secondary">{TF_LABEL[t]}</div>
-                          {r && (
-                            <div className="mt-0.5 font-mono text-[10px] font-normal normal-case tracking-normal text-ink-muted">
-                              {(r.accuracy * 100).toFixed(1)}% vs {(r.baseline * 100).toFixed(1)}% base
-                            </div>
-                          )}
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {shown.map((s) => (
-                    <tr key={s} className="transition hover:bg-white/[0.025]">
-                      <td className="sticky left-0 z-10 bg-surface px-4 py-3.5 align-top whitespace-nowrap">
-                        {onSelectStock ? (
-                          <button
-                            onClick={() => onSelectStock(s)}
-                            className="group inline-flex cursor-pointer items-center gap-1 font-semibold text-ink transition hover:text-accent"
-                          >
-                            {s.replace(".NS", "")}
-                            <ChevronRight className="h-3 w-3 text-ink-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:text-accent group-hover:opacity-100" />
-                          </button>
-                        ) : (
-                          <span className="font-semibold text-ink">{s.replace(".NS", "")}</span>
-                        )}
-                        <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
-                      </td>
-                      {TFS.map((t) => {
-                        const c = data.signals[t]?.[s];
-                        if (!c) {
-                          return (
-                            <td key={t} className="px-4 py-3.5 align-top text-ink-muted">
-                              —
-                            </td>
-                          );
-                        }
-                        const style = signalChip(c.signal);
-                        const hasConf = c.signal === "Up" || c.signal === "Down" || c.signal === "Sideways";
-                        return (
-                          <td key={t} className="px-4 py-3.5 align-top" title={c.candle}>
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${style.wrap}`}
-                            >
-                              <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                              {c.signal}
-                              {hasConf && (
-                                <span className="font-mono text-[10px] opacity-85 tabular">
-                                  {Math.round(c.confidence * 100)}%
-                                </span>
-                              )}
-                            </span>
-                            {c.probs && c.signal !== "Stale" && (
-                              <div className="mt-2">
-                                <ProbabilityBar
-                                  probs={{ down: c.probs[0], sideways: c.probs[1], up: c.probs[2] }}
-                                  compact
-                                />
-                              </div>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Mobile Stacked Cards */}
-          <div className="grid grid-cols-1 gap-3 md:hidden">
-            {shown.map((s) => (
-              <div key={s} className="card p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    {onSelectStock ? (
-                      <button
-                        onClick={() => onSelectStock(s)}
-                        className="inline-flex cursor-pointer items-center gap-1 text-sm font-semibold text-ink hover:text-accent"
-                      >
-                        {s.replace(".NS", "")}
-                        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                      </button>
-                    ) : (
-                      <div className="text-sm font-semibold text-ink">{s.replace(".NS", "")}</div>
-                    )}
-                    <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
-                  </div>
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <table className="w-full text-left">
+              <thead className="border-b border-hairline">
+                <tr>
+                  <th className="th-cell">Stock</th>
                   {TFS.map((t) => {
-                    const c = data.signals[t]?.[s];
-                    const style = c ? signalChip(c.signal) : null;
-                    const hasConf =
-                      c && (c.signal === "Up" || c.signal === "Down" || c.signal === "Sideways");
+                    const r = data.timeframes[t];
                     return (
-                      <div key={t} className="rounded-xl bg-canvas/55 p-2.5">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-medium uppercase tracking-wide text-ink-muted">
-                            {t}
-                          </span>
-                          {c && style ? (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${style.wrap}`}
-                            >
-                              {c.signal}
-                              {hasConf && ` ${Math.round(c.confidence * 100)}%`}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-ink-muted">—</span>
-                          )}
-                        </div>
-                        {c?.probs && c.signal !== "Stale" && (
-                          <div className="mt-2">
-                            <ProbabilityBar
-                              probs={{ down: c.probs[0], sideways: c.probs[1], up: c.probs[2] }}
-                              compact
-                            />
-                          </div>
-                        )}
-                      </div>
+                      <th
+                        key={t}
+                        className="th-cell text-center"
+                        title={
+                          r
+                            ? `Backtest accuracy ${(r.accuracy * 100).toFixed(1)}% vs ${(r.baseline * 100).toFixed(1)}% baseline`
+                            : undefined
+                        }
+                      >
+                        {t}
+                      </th>
                     );
                   })}
-                </div>
-              </div>
-            ))}
+                  <th className="th-cell w-10"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {shown.map((s) => (
+                  <tr
+                    key={s}
+                    onClick={() => onSelectStock?.(s)}
+                    className={`group transition ${
+                      onSelectStock ? "cursor-pointer hover:bg-surface-hover" : ""
+                    }`}
+                  >
+                    <td className="px-5 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-sm font-semibold text-ink group-hover:text-accent">
+                          {s.replace(".NS", "")}
+                        </span>
+                        <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
+                      </div>
+                    </td>
+                    {TFS.map((t) => (
+                      <td key={t} className="px-5 py-4 text-center">
+                        <SignalPill cell={data.signals[t]?.[s]} />
+                      </td>
+                    ))}
+                    <td className="px-4 py-4 text-right">
+                      {onSelectStock && (
+                        <ChevronRight className="ml-auto h-4 w-4 text-ink-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:text-accent group-hover:opacity-100" />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          {/* Pagination Control */}
-          {filtered.length > visibleCount && (
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {/* Mobile: Crisp 2x2 Signal Cards */}
+          <div className="grid grid-cols-1 gap-3 md:hidden">
+            {shown.map((s) => (
               <button
-                onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                className="btn-secondary"
+                key={s}
+                type="button"
+                onClick={() => onSelectStock?.(s)}
+                className="card w-full cursor-pointer p-4 text-left transition active:scale-[0.99]"
               >
-                Show {Math.min(PAGE_SIZE, filtered.length - visibleCount)} more
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-ink">{s.replace(".NS", "")}</span>
+                    <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-ink-muted" />
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {TFS.map((t) => (
+                    <div
+                      key={t}
+                      className="flex items-center justify-between rounded-xl bg-surface-raised/70 px-3 py-2"
+                    >
+                      <span className="text-[11px] font-medium text-ink-muted">{t}</span>
+                      <SignalPill cell={data.signals[t]?.[s]} />
+                    </div>
+                  ))}
+                </div>
               </button>
-              <button
-                onClick={() => setVisibleCount(filtered.length)}
-                className="btn-ghost"
-              >
-                Show all ({filtered.length})
-              </button>
-            </div>
-          )}
+            ))}
+          </div>
         </>
+      ) : (
+        /* Focused Single-Timeframe View with Clean Probability Bars */
+        <div className="card overflow-hidden">
+          <div className="divide-y divide-hairline">
+            {shown.map((s) => {
+              const c = data.signals[tfView]?.[s];
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onSelectStock?.(s)}
+                  className="flex w-full cursor-pointer flex-col gap-3 px-5 py-4 text-left transition hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-center gap-2.5 sm:w-48">
+                    <span className="text-sm font-semibold text-ink">{s.replace(".NS", "")}</span>
+                    <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
+                  </div>
+
+                  <div className="flex flex-1 items-center gap-4 sm:justify-end">
+                    {c?.probs && c.signal !== "Stale" && (
+                      <div className="w-full max-w-[180px]">
+                        <ProbabilityBar
+                          probs={{ down: c.probs[0], sideways: c.probs[1], up: c.probs[2] }}
+                          compact
+                        />
+                      </div>
+                    )}
+                    <div className="w-24 text-right">
+                      <SignalPill cell={c} />
+                    </div>
+                    <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-muted sm:block" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
+
+      {/* Calm Pagination */}
+      <div className="flex flex-col items-center gap-2 pt-1">
+        {filtered.length > visibleCount && (
+          <div className="flex items-center gap-2">
+            <button onClick={() => setVisibleCount((n) => n + PAGE_SIZE)} className="btn-secondary">
+              Load {Math.min(PAGE_SIZE, filtered.length - visibleCount)} more
+            </button>
+            <button onClick={() => setVisibleCount(filtered.length)} className="btn-ghost">
+              Show all {filtered.length}
+            </button>
+          </div>
+        )}
+        <p className="text-[11px] text-ink-muted">
+          Showing {shown.length} of {filtered.length} · Click any stock for full probabilities &amp; drivers
+        </p>
+      </div>
     </div>
   );
 }
