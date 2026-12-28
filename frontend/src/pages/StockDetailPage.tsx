@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { InfoTip } from "../components/InfoTip";
 import { api } from "../api/client";
 import type { ExplanationResponse, PredictionContract } from "../types/api";
 import { DataStatusBadge, SignalBadge } from "../components/SignalBadge";
@@ -143,7 +144,14 @@ export function StockDetailPage({
             </div>
 
             <div>
-              <div className="text-xs font-medium text-ink-muted">Opportunity Score (0–100)</div>
+              <div className="flex items-center text-xs font-medium text-ink-muted">
+                <span>Opportunity Score (0–100)</span>
+                <InfoTip
+                  label="Opportunity Score"
+                  text="A prioritisation score combining model confidence, probability margin, direction, and data quality. It is NOT a probability of making money."
+                  align="left"
+                />
+              </div>
               <div className="mt-1 font-display text-4xl font-extrabold text-ink tabular">
                 {pred.opportunity_score.toFixed(1)}
               </div>
@@ -183,7 +191,14 @@ export function StockDetailPage({
                 </dd>
               </div>
               <div className="flex justify-between gap-2 py-2.5">
-                <dt className="text-ink-muted">Uncertainty</dt>
+                <dt className="inline-flex items-center text-ink-muted">
+                  Uncertainty
+                  <InfoTip
+                    label="Uncertainty (Entropy H)"
+                    text="H ranges from 0 (very sure) to 1 (completely unsure). Higher H means probabilities are spread evenly across Up, Sideways, and Down."
+                    align="left"
+                  />
+                </dt>
                 <dd className="text-right capitalize text-ink">
                   {pred.uncertainty.level} (H={pred.uncertainty.entropy_normalized.toFixed(2)})
                 </dd>

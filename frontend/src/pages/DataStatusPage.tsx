@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { DataStatusResponse, ModelBundleSummary } from "../types/api";
 import { DataStatusBadge } from "../components/SignalBadge";
+import { InfoTip } from "../components/InfoTip";
 import { ErrorCard, LoadingCard } from "../components/StatusBanner";
 
 export function DataStatusPage() {
@@ -63,7 +64,14 @@ export function DataStatusPage() {
                     <th className="th-cell">Latest</th>
                     <th className="th-cell">Expected</th>
                     <th className="th-cell text-right">Rows</th>
-                    <th className="th-cell text-right">Quarantined</th>
+                    <th className="th-cell text-right">
+                      Quarantined
+                      <InfoTip
+                        label="Quarantined rows"
+                        text="Bad or anomalous historical candles (e.g., missing prices or impossible jumps) set aside so they do not pollute model training."
+                        align="right"
+                      />
+                    </th>
                     <th className="th-cell">Reason</th>
                   </tr>
                 </thead>

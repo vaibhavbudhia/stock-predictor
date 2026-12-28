@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { BacktestDetail, BacktestListItem, PerformanceResponse } from "../types/api";
 import { EquityCurveChart } from "../components/EquityCurveChart";
+import { InfoTip } from "../components/InfoTip";
 import { EmptyCard, ErrorCard, LoadingCard } from "../components/StatusBanner";
 
 const pct = (v: number | null | undefined) =>
@@ -73,6 +74,7 @@ export function PerformancePage() {
                 label="Majority baseline"
                 value={pct(perf.majority_baseline_accuracy)}
                 accent="text-warn"
+                tip="Accuracy you would get by always guessing the single most common outcome. A useful model should beat this."
               />
             </div>
 
@@ -232,8 +234,21 @@ export function PerformancePage() {
                     <th className="th-cell pl-0">Strategy</th>
                     <th className="th-cell text-right">Total Ret</th>
                     <th className="th-cell text-right">CAGR</th>
-                    <th className="th-cell text-right">Sharpe</th>
-                    <th className="th-cell text-right">Max DD</th>
+                    <th className="th-cell text-right">
+                      Sharpe
+                      <InfoTip
+                        label="Sharpe Ratio"
+                        text="Return earned per unit of volatility. Higher is better; below 0 means returns lagged risk."
+                      />
+                    </th>
+                    <th className="th-cell text-right">
+                      Max DD
+                      <InfoTip
+                        label="Maximum Drawdown"
+                        text="Largest peak-to-trough drop experienced during the backtest period."
+                        align="right"
+                      />
+                    </th>
                     <th className="th-cell pr-0 text-right">Ending Cap.</th>
                   </tr>
                 </thead>
@@ -269,6 +284,7 @@ export function PerformancePage() {
                 label="Cost drag"
                 value={`${btDetail.summary.total_cost_drag_pct.toFixed(2)}%`}
                 accent="text-down"
+                tip="Total return lost to brokerage, STT, stamp duty, GST, and estimated slippage."
               />
               <Kpi label="Active days" value={`${btDetail.summary.active_days_pct.toFixed(1)}%`} />
               <Kpi
@@ -332,10 +348,13 @@ export function PerformancePage() {
   );
 }
 
-function Kpi({ label, value, accent = "text-ink" }: { label: string; value: string; accent?: string }) {
+function Kpi({ label, value, accent = "text-ink", tip }: { label: string; value: string; accent?: string; tip?: string }) {
   return (
     <div className="rounded-2xl bg-surface-raised/65 px-4 py-3.5">
-      <div className="text-[11px] font-medium text-ink-muted">{label}</div>
+      <div className="inline-flex items-center text-[11px] font-medium text-ink-muted">
+        <span>{label}</span>
+        {tip && <InfoTip label={label} text={tip} align="left" />}
+      </div>
       <div className={`mt-1 font-mono text-lg font-bold tabular ${accent}`}>{value}</div>
     </div>
   );

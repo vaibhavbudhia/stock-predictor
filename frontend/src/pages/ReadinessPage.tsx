@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
+import { InfoTip } from "../components/InfoTip";
 import { m6Api } from "../api/m6Client";
 import type {
   ComplianceReadinessResponse,
@@ -97,7 +98,14 @@ export function ReadinessPage() {
           </div>
 
           <div className="card p-5">
-            <div className="text-xs font-medium text-ink-muted">Model Drift Status</div>
+            <div className="inline-flex items-center text-xs font-medium text-ink-muted">
+              <span>Model Drift Status</span>
+              <InfoTip
+                label="Model Drift"
+                text="Tracks whether live prediction accuracy is staying in line with historical test performance once enough resolved forecasts exist."
+                align="left"
+              />
+            </div>
             <div className="mt-2">
               <span
                 className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold uppercase ${badgeClass(

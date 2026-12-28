@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronRight, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart2,
+  ChevronRight,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { BigMoveBadge, type BigReport } from "../components/BigMove";
+import { InfoTip } from "../components/InfoTip";
 import { ProbabilityBar } from "../components/ProbabilityBar";
 import { EmptyCard, ErrorCard, LoadingCard } from "../components/StatusBanner";
 
@@ -30,7 +39,7 @@ function SignalPill({ cell }: { cell?: Cell }) {
     return (
       <span
         title={tooltip}
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-up-soft px-2.5 py-1 text-xs font-semibold text-up tabular"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-up-soft px-2.5 py-0.5 text-xs font-semibold text-up tabular"
       >
         <ArrowUpRight className="h-3.5 w-3.5" />
         Up {Math.round(cell.confidence * 100)}%
@@ -41,7 +50,7 @@ function SignalPill({ cell }: { cell?: Cell }) {
     return (
       <span
         title={tooltip}
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-down-soft px-2.5 py-1 text-xs font-semibold text-down tabular"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-down-soft px-2.5 py-0.5 text-xs font-semibold text-down tabular"
       >
         <ArrowDownRight className="h-3.5 w-3.5" />
         Down {Math.round(cell.confidence * 100)}%
@@ -52,7 +61,7 @@ function SignalPill({ cell }: { cell?: Cell }) {
     return (
       <span
         title={tooltip}
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn tabular"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn tabular"
       >
         <ArrowRight className="h-3 w-3" />
         Sideways {Math.round(cell.confidence * 100)}%
@@ -70,6 +79,7 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
   const [data, setData] = useState<Data | null>(null);
   const [query, setQuery] = useState("");
   const [tfView, setTfView] = useState<TfFilter>("all");
+  const [showBars, setShowBars] = useState(true);
   const [error, setError] = useState(false);
   const [asked, setAsked] = useState(0);
   const [note, setNote] = useState("");
@@ -145,6 +155,10 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
     );
   }
 
+  const bigMoveHelp = data.bigmove
+    ? `Flags stocks that may move more than 3% (up or down) on the next trading day. In past tests this happened to ${Math.round(data.bigmove.flagged * 100)} of every 100 flagged stocks, vs ${Math.round(data.bigmove.any * 100)} of every 100 overall.`
+    : "Flags stocks that may move more than 3% (up or down) on the next trading day based on the daily model.";
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -172,17 +186,17 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
         </div>
       )}
 
-      {/* Search + Big move checkbox + Timeframe switch */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
+      {/* Search + Big move filter + Show/Hide bars button + Timeframe switch */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search stocks"
               placeholder="Search stock"
-              className="control w-full rounded-full py-2.5 pr-4 pl-10"
+              className="control w-full rounded-full py-2 pr-4 pl-10"
             />
           </div>
 
@@ -194,31 +208,75 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                 onChange={(e) => setOnlyBig(e.target.checked)}
                 className="h-3.5 w-3.5 rounded accent-accent"
               />
-              Show only stocks that may make a big move
+              <span>Show only stocks that may make a big move</span>
+              <InfoTip label="Big move possible" text={bigMoveHelp} align="left" />
             </label>
           ) : (
             <p className="text-xs text-ink-muted">Big-move warnings are not ready yet.</p>
           )}
         </div>
 
-        <div className="inline-flex self-start rounded-full bg-surface-raised p-1 md:self-auto">
-          {(["all", ...TFS] as TfFilter[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTfView(t)}
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                tfView === t ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {t === "all" ? "All" : t}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowBars((v) => !v)}
+            aria-pressed={showBars}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              showBars
+                ? "border-accent/30 bg-accent-soft text-accent"
+                : "border-hairline-strong bg-surface text-ink-secondary hover:text-ink"
+            }`}
+          >
+            <BarChart2 className="h-3.5 w-3.5" />
+            {showBars ? "Hide bars" : "Show bars"}
+          </button>
+
+          <div className="inline-flex rounded-full bg-surface-raised p-1">
+            {(["all", ...TFS] as TfFilter[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTfView(t)}
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  tfView === t ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {t === "all" ? "All" : t}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <p className="text-xs text-ink-muted">
-        “No signal” means the computer is not sure enough. “Stale” means the price is too old to use.
-      </p>
+      {/* Plain-English Legend with InfoTips */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted">
+        <span className="inline-flex items-center">
+          &ldquo;No signal&rdquo;
+          <InfoTip
+            label="No signal"
+            text="The model is not confident enough to call Up, Down, or Sideways, so it abstains instead of guessing."
+            align="left"
+          />
+        </span>
+        <span className="inline-flex items-center">
+          &ldquo;Stale&rdquo;
+          <InfoTip
+            label="Stale"
+            text="The latest price candle is too old to make a reliable current forecast."
+            align="left"
+          />
+        </span>
+        <span className="inline-flex items-center">
+          Bars (D / S / U)
+          <InfoTip
+            label="Probability bars (D / S / U)"
+            text="Red (D) = chance of moving Down, Grey (S) = chance of Sideways (little change), Green (U) = chance of moving Up. Toggle 'Show bars' / 'Hide bars' above."
+            align="left"
+          />
+        </span>
+        <span className="hidden sm:inline">
+          • Click any stock to open Stock &amp; XAI
+        </span>
+      </div>
 
       {filtered.length === 0 ? (
         <EmptyCard
@@ -236,8 +294,16 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                     {TFS.map((t) => {
                       const r = data.timeframes[t];
                       return (
-                        <th key={t} className="th-cell text-center">
-                          <div>{t}</div>
+                        <th key={t} className="th-cell">
+                          <div className="inline-flex items-center">
+                            <span>{t}</span>
+                            {r && (
+                              <InfoTip
+                                label={`${t} model accuracy`}
+                                text={`In past test data, this ${t} model was right ${(r.accuracy * 100).toFixed(1)}% of the time, compared to ${(r.baseline * 100).toFixed(1)}% for a simple baseline guess.`}
+                              />
+                            )}
+                          </div>
                           {r && (
                             <div className="mt-0.5 font-mono text-[10px] font-normal normal-case tracking-normal text-ink-muted">
                               test {(r.accuracy * 100).toFixed(1)}%, simple guess {(r.baseline * 100).toFixed(1)}%
@@ -258,22 +324,33 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                         onSelectStock ? "cursor-pointer hover:bg-surface-hover" : ""
                       }`}
                     >
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        <div className="flex flex-col items-start gap-1">
+                      <td className="px-5 py-4 align-top whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1.5">
                           <span className="text-sm font-semibold text-ink group-hover:text-accent">
                             {s.replace(".NS", "")}
                           </span>
                           <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
                         </div>
                       </td>
-                      {TFS.map((t) => (
-                        <td key={t} className="px-5 py-4 text-center">
-                          <SignalPill cell={data.signals[t]?.[s]} />
-                        </td>
-                      ))}
-                      <td className="px-4 py-4 text-right">
+                      {TFS.map((t) => {
+                        const c = data.signals[t]?.[s];
+                        return (
+                          <td key={t} className="px-5 py-4 align-top">
+                            <SignalPill cell={c} />
+                            {showBars && c?.probs && c.signal !== "Stale" && (
+                              <div className="mt-2.5">
+                                <ProbabilityBar
+                                  probs={{ down: c.probs[0], sideways: c.probs[1], up: c.probs[2] }}
+                                  compact
+                                />
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="px-4 py-4 align-top text-right">
                         {onSelectStock && (
-                          <ChevronRight className="ml-auto h-4 w-4 text-ink-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:text-accent group-hover:opacity-100" />
+                          <ChevronRight className="ml-auto mt-1 h-4 w-4 text-ink-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:text-accent group-hover:opacity-100" />
                         )}
                       </td>
                     </tr>
@@ -286,11 +363,10 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
           {/* Mobile 2x2 Signal Cards */}
           <div className="grid grid-cols-1 gap-3 md:hidden">
             {shown.map((s) => (
-              <button
+              <div
                 key={s}
-                type="button"
                 onClick={() => onSelectStock?.(s)}
-                className="card w-full cursor-pointer p-4 text-left transition active:scale-[0.99]"
+                className="card cursor-pointer p-4 text-left transition active:scale-[0.99]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -300,17 +376,27 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" />
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  {TFS.map((t) => (
-                    <div
-                      key={t}
-                      className="flex items-center justify-between gap-1 rounded-xl bg-surface-raised/70 px-3 py-2"
-                    >
-                      <span className="text-[11px] font-medium text-ink-muted">{t}</span>
-                      <SignalPill cell={data.signals[t]?.[s]} />
-                    </div>
-                  ))}
+                  {TFS.map((t) => {
+                    const c = data.signals[t]?.[s];
+                    return (
+                      <div key={t} className="rounded-xl bg-surface-raised/70 p-2.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-ink-muted">{t}</span>
+                          <SignalPill cell={c} />
+                        </div>
+                        {showBars && c?.probs && c.signal !== "Stale" && (
+                          <div className="mt-2">
+                            <ProbabilityBar
+                              probs={{ down: c.probs[0], sideways: c.probs[1], up: c.probs[2] }}
+                              compact
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </>
@@ -320,31 +406,30 @@ export function MultiPage({ onSelectStock }: { onSelectStock?: (symbol: string) 
             {shown.map((s) => {
               const c = data.signals[tfView]?.[s];
               return (
-                <button
+                <div
                   key={s}
-                  type="button"
                   onClick={() => onSelectStock?.(s)}
-                  className="flex w-full cursor-pointer flex-col gap-3 px-5 py-4 text-left transition hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between"
+                  className="flex cursor-pointer flex-col gap-3 px-5 py-4 transition hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-wrap items-center gap-2.5 sm:w-56">
                     <span className="text-sm font-semibold text-ink">{s.replace(".NS", "")}</span>
                     <BigMoveBadge report={isBig(s) ? data.bigmove : undefined} />
                   </div>
                   <div className="flex flex-1 items-center gap-4 sm:justify-end">
-                    {c?.probs && c.signal !== "Stale" && (
-                      <div className="w-full max-w-[180px]">
+                    {showBars && c?.probs && c.signal !== "Stale" && (
+                      <div className="w-full max-w-[200px]">
                         <ProbabilityBar
                           probs={{ down: c.probs[0], sideways: c.probs[1], up: c.probs[2] }}
                           compact
                         />
                       </div>
                     )}
-                    <div className="w-28 text-right">
+                    <div className="w-32 text-right">
                       <SignalPill cell={c} />
                     </div>
                     <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-muted sm:block" />
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

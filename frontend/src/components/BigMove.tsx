@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Zap } from "lucide-react";
+import { InfoTip } from "./InfoTip";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -34,14 +35,12 @@ export function BigMoveBadge({ report, explain = false }: { report?: BigReport; 
     `May move more than 3% on the next trading day, up or down. In past tests this happened to ` +
     `${Math.round(report.flagged * 100)} of every 100 flagged stocks, against ${Math.round(report.any * 100)} of every 100 overall.`;
   return (
-    <div className={explain ? "mt-2" : "inline-flex align-middle"}>
-      <span
-        title={text}
-        className="inline-flex items-center gap-0.5 rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-semibold text-warn"
-      >
+    <div className={explain ? "mt-2" : "inline-flex items-center"}>
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-warn-soft px-2 py-0.5 text-[10px] font-semibold text-warn whitespace-nowrap">
         <Zap className="h-2.5 w-2.5 fill-current" />
         Big move possible
       </span>
+      {!explain && <InfoTip label="Big move possible" text={text} align="left" />}
       {explain && <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">{text}</p>}
     </div>
   );

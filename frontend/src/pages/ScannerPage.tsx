@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Save, Search, Star } from "lucide-react";
+import { InfoTip } from "../components/InfoTip";
 import { api } from "../api/client";
 import type { PredictionContract, ScannerResponse } from "../types/api";
 import { BigMoveBadge, useBigMoves } from "../components/BigMove";
@@ -247,11 +248,36 @@ export function ScannerPage({
                   <tr>
                     <th className="th-cell">Watch</th>
                     <th className="th-cell">Symbol</th>
-                    <th className="th-cell text-right">Score</th>
-                    <th className="th-cell">Signal &amp; Gate</th>
+                    <th className="th-cell text-right">
+                      Score
+                      <InfoTip
+                        label="Opportunity Score"
+                        text="A 0–100 score that combines confidence, probability margin, direction, and data quality to rank stocks. It is NOT the probability of profit."
+                      />
+                    </th>
+                    <th className="th-cell">
+                      Signal &amp; Gate
+                      <InfoTip
+                        label="Signal & Gate"
+                        text="The model's call (Bullish / Bearish / Neutral) or No-signal when confidence or margin falls below the minimum gate thresholds."
+                      />
+                    </th>
                     <th className="th-cell">Probabilities (D / S / U)</th>
-                    <th className="th-cell text-right">Exp. Ret*</th>
-                    <th className="th-cell">Uncertainty</th>
+                    <th className="th-cell text-right">
+                      Exp. Ret*
+                      <InfoTip
+                        label="Expected Return*"
+                        text="A volatility-scaled directional heuristic estimate — not a calibrated price target or guaranteed return."
+                      />
+                    </th>
+                    <th className="th-cell">
+                      Uncertainty
+                      <InfoTip
+                        label="Uncertainty (H & m)"
+                        text="H = normalized entropy (lower means more confident). m = probability margin between the top two outcomes (higher means clearer call)."
+                        align="right"
+                      />
+                    </th>
                     <th className="th-cell">Data</th>
                     <th className="th-cell">Target</th>
                   </tr>
