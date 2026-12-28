@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Database, Search, Star } from "lucide-react";
 import { m5Api } from "../api/m5Client";
 import type { UniverseResponse } from "../types/m5";
-import { ErrorCard, LoadingCard } from "../components/StatusBanner";
+import { EmptyCard, ErrorCard, LoadingCard } from "../components/StatusBanner";
 
 export function UniversePage({
   watchlist,
@@ -32,42 +32,43 @@ export function UniversePage({
       .finally(() => setLoading(false));
   }, [tier, sector, query]);
 
+  const items = data?.items ?? [];
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-white">Expanded Universe Registry (Nifty 50)</h2>
-          <p className="text-xs text-slate-400">
-            {data
-              ? `${data.summary.total_symbols} registered instruments • ${data.summary.in_db_count} ingested in local Postgres DB`
-              : "Loading registry..."}
-          </p>
-        </div>
-        <span className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-[11px] text-slate-300">
-          Watchlist storage:{" "}
-          <strong className={isAuthenticated ? "text-emerald-400" : "text-amber-300"}>
-            {isAuthenticated ? "Postgres DB" : "Browser localStorage"}
-          </strong>
+      {/* Compact Stats + Storage Badge */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-ink-secondary">
+          {data
+            ? `${data.summary.total_symbols} registered instruments • ${data.summary.in_db_count} ingested locally`
+            : "Loading registry..."}
+        </p>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1 text-[11px] text-ink-secondary">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${isAuthenticated ? "bg-up" : "bg-warn"}`}
+          />
+          Watchlist: {isAuthenticated ? "Postgres DB" : "Browser local"}
         </span>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-500" />
+      <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative flex-1 sm:min-w-[220px]">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search symbol, company, or sector..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+            className="control w-full py-2 pr-3 pl-9 text-xs"
           />
         </div>
 
         <select
           value={tier}
           onChange={(e) => setTier(e.target.value as "all" | "starter_10" | "nifty_50")}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+          aria-label="Filter by tier"
+          className="control px-3 py-2 text-xs"
         >
           <option value="all">All tiers (50)</option>
           <option value="starter_10">Starter 10 (in DB)</option>
@@ -77,7 +78,8 @@ export function UniversePage({
         <select
           value={sector}
           onChange={(e) => setSector(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+          aria-label="Filter by sector"
+          className="control px-3 py-2 text-xs"
         >
           <option value="">All sectors</option>
           {(data?.summary.sectors ?? []).map((s) => (
@@ -91,71 +93,114 @@ export function UniversePage({
       {error && <ErrorCard message={error} />}
       {loading && !data ? (
         <LoadingCard label="Loading Nifty 50 universe..." />
+      ) : items.length === 0 ? (
+        <EmptyCard
+          title="No matching instruments"
+          message="Try adjusting your search query, tier, or sector filter."
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-950/70 text-[11px] uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="px-4 py-2.5">Watch</th>
-                <th className="px-4 py-2.5">Symbol</th>
-                <th className="px-4 py-2.5">Company</th>
-                <th className="px-4 py-2.5">Sector</th>
-                <th className="px-4 py-2.5">Tier</th>
-                <th className="px-4 py-2.5">Local DB</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {(data?.items ?? []).map((item) => {
-                const watched = watchlist.includes(item.symbol);
-                return (
-                  <tr key={item.symbol} className="hover:bg-slate-800/40">
-                    <td className="px-4 py-2.5">
-                      <button
-                        onClick={() => onToggleWatch(item.symbol)}
-                        className="cursor-pointer text-slate-500 hover:text-amber-400"
-                        title={watched ? "Remove from watchlist" : "Add to watchlist"}
-                      >
-                        <Star
-                          className={`h-4 w-4 ${watched ? "fill-amber-400 text-amber-400" : ""}`}
-                        />
-                      </button>
-                    </td>
-                    <td className="px-4 py-2.5">
+        <>
+          {/* Desktop Table */}
+          <div className="card hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-hairline bg-white/[0.015]">
+                  <tr>
+                    <th className="th-cell w-10"></th>
+                    <th className="th-cell">Symbol</th>
+                    <th className="th-cell">Company</th>
+                    <th className="th-cell">Sector</th>
+                    <th className="th-cell">Tier</th>
+                    <th className="th-cell">Local DB</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {items.map((item) => {
+                    const watched = watchlist.includes(item.symbol);
+                    return (
+                      <tr key={item.symbol} className="transition hover:bg-white/[0.025]">
+                        <td className="px-4 py-3 pr-1">
+                          <button
+                            onClick={() => onToggleWatch(item.symbol)}
+                            className="cursor-pointer text-ink-muted transition hover:text-warn"
+                            title={watched ? "Remove from watchlist" : "Add to watchlist"}
+                          >
+                            <Star className={`h-4 w-4 ${watched ? "fill-warn text-warn" : ""}`} />
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => onSelectStock(item.symbol)}
+                            className="cursor-pointer font-mono font-semibold text-ink transition hover:text-accent"
+                          >
+                            {item.symbol}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 text-ink-secondary">{item.name}</td>
+                        <td className="px-4 py-3 text-ink-muted">{item.sector}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-mono text-[10px] ${
+                              item.tier === "starter_10"
+                                ? "bg-accent-soft text-accent"
+                                : "bg-white/[0.05] text-ink-secondary"
+                            }`}
+                          >
+                            {item.tier}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          {item.in_starter_db ? (
+                            <span className="inline-flex items-center gap-1.5 text-up">
+                              <Database className="h-3 w-3" /> Ready
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">Registry only</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Card List */}
+          <div className="grid grid-cols-1 gap-2.5 md:hidden">
+            {items.map((item) => {
+              const watched = watchlist.includes(item.symbol);
+              return (
+                <div key={item.symbol} className="card flex items-start justify-between gap-3 p-4">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <button
+                      onClick={() => onToggleWatch(item.symbol)}
+                      className="mt-0.5 shrink-0 cursor-pointer text-ink-muted hover:text-warn"
+                    >
+                      <Star className={`h-4 w-4 ${watched ? "fill-warn text-warn" : ""}`} />
+                    </button>
+                    <div className="min-w-0">
                       <button
                         onClick={() => onSelectStock(item.symbol)}
-                        className="cursor-pointer font-mono font-bold text-sky-300 hover:underline"
+                        className="cursor-pointer font-mono text-sm font-semibold text-ink hover:text-accent"
                       >
                         {item.symbol}
                       </button>
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-200">{item.name}</td>
-                    <td className="px-4 py-2.5 text-slate-400">{item.sector}</td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`rounded px-2 py-0.5 font-mono text-[10px] ${
-                          item.tier === "starter_10"
-                            ? "bg-sky-500/15 text-sky-300"
-                            : "bg-slate-800 text-slate-300"
-                        }`}
-                      >
-                        {item.tier}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {item.in_starter_db ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-400">
-                          <Database className="h-3 w-3" /> Ready
+                      <div className="truncate text-xs text-ink-secondary">{item.name}</div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+                        <span>{item.sector}</span>
+                        <span>•</span>
+                        <span className={item.in_starter_db ? "text-up" : ""}>
+                          {item.in_starter_db ? "Ready in DB" : "Registry"}
                         </span>
-                      ) : (
-                        <span className="text-slate-500">Registry only</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

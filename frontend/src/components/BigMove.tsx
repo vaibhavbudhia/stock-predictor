@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Zap } from "lucide-react";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -33,11 +34,15 @@ export function BigMoveBadge({ report, explain = false }: { report?: BigReport; 
     `May move more than 3% on the next trading day, up or down. In past tests this happened to ` +
     `${Math.round(report.flagged * 100)} of every 100 flagged stocks, against ${Math.round(report.any * 100)} of every 100 overall.`;
   return (
-    <div className="mt-1">
-      <span title={text} className="inline-block rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-        Big move possible
+    <div className={explain ? "mt-2" : "mt-1"}>
+      <span
+        title={text}
+        className="inline-flex items-center gap-1 rounded-md bg-warn-soft px-1.5 py-0.5 text-[10px] font-medium text-warn"
+      >
+        <Zap className="h-2.5 w-2.5" />
+        Big move
       </span>
-      {explain && <p className="mt-1 text-xs text-slate-400">{text}</p>}
+      {explain && <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">{text}</p>}
     </div>
   );
 }

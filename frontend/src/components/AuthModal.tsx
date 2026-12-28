@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lock, LogIn, UserPlus, X } from "lucide-react";
 
 export function AuthModal({
@@ -18,6 +18,15 @@ export function AuthModal({
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -41,44 +50,51 @@ export function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border border-hairline-strong bg-surface p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent ring-1 ring-accent/20">
               <Lock className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
-                {mode === "login" ? "Sign in to MarketPulse" : "Create Account"}
+              <h2 className="text-base font-semibold text-ink">
+                {mode === "login" ? "Welcome back" : "Create account"}
               </h2>
-              <p className="text-[11px] text-slate-400">
-                DB-backed watchlists • PBKDF2-SHA256 + HS256 JWT
+              <p className="text-xs text-ink-muted">
+                Sync watchlists &amp; virtual paper portfolios
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="cursor-pointer rounded-lg p-1.5 text-ink-muted transition hover:bg-white/5 hover:text-ink"
+            aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1">
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-canvas/80 p-1">
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`cursor-pointer rounded-md py-1.5 text-xs font-medium transition ${
+            className={`cursor-pointer rounded-lg py-2 text-xs font-medium transition ${
               mode === "login"
-                ? "bg-sky-500/20 text-sky-300"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-surface-raised text-ink shadow-xs"
+                : "text-ink-muted hover:text-ink-secondary"
             }`}
           >
-            Sign In
+            Sign in
           </button>
           <button
             type="button"
@@ -86,47 +102,47 @@ export function AuthModal({
               setMode("register");
               setError(null);
             }}
-            className={`cursor-pointer rounded-md py-1.5 text-xs font-medium transition ${
+            className={`cursor-pointer rounded-lg py-2 text-xs font-medium transition ${
               mode === "register"
-                ? "bg-sky-500/20 text-sky-300"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-surface-raised text-ink shadow-xs"
+                : "text-ink-muted hover:text-ink-secondary"
             }`}
           >
             Register
           </button>
         </div>
 
-        <form onSubmit={submit} className="mt-4 space-y-3">
+        <form onSubmit={submit} className="mt-5 space-y-3.5">
           {mode === "register" && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">
-                Display Name
+              <label className="mb-1.5 block text-xs font-medium text-ink-secondary">
+                Display name
               </label>
               <input
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="e.g. Aryan"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                className="control w-full px-3.5 py-2.5"
               />
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">Email</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-secondary">Email</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              className="control w-full px-3.5 py-2.5"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              Password <span className="text-slate-500">(min 8 chars)</span>
+            <label className="mb-1.5 block text-xs font-medium text-ink-secondary">
+              Password <span className="font-normal text-ink-muted">(min 8 chars)</span>
             </label>
             <input
               type="password"
@@ -135,34 +151,25 @@ export function AuthModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              className="control w-full px-3.5 py-2.5"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            <div className="rounded-xl border border-down/25 bg-down-soft px-3.5 py-2.5 text-xs text-down">
               {error}
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:opacity-60"
-          >
-            {mode === "login" ? (
-              <LogIn className="h-4 w-4" />
-            ) : (
-              <UserPlus className="h-4 w-4" />
-            )}
-            {busy ? "Please wait..." : mode === "login" ? "Sign In" : "Create Account"}
+          <button type="submit" disabled={busy} className="btn-primary w-full py-2.5 text-sm">
+            {mode === "login" ? <LogIn className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+            {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
           </button>
         </form>
 
-        <p className="mt-4 text-[11px] leading-relaxed text-slate-500">
-          Local dev note: set <code className="font-mono text-slate-400">MARKETPULSE_JWT_SECRET</code>{" "}
-          in your environment so tokens remain valid across API restarts. When signed out, watchlists
-          fall back to browser localStorage.
+        <p className="mt-5 text-[11px] leading-relaxed text-ink-muted">
+          Local dev: set <code className="font-mono text-ink-secondary">MARKETPULSE_JWT_SECRET</code>{" "}
+          to keep tokens valid across restarts. Signed-out watchlists use localStorage.
         </p>
       </div>
     </div>

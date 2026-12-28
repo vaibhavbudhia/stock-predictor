@@ -12,16 +12,28 @@ export function ProbabilityBar({
   const up = Math.round(probs.up * 1000) / 10;
 
   return (
-    <div className={compact ? "w-44" : "w-full"}>
-      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
-        <div style={{ width: `${dn}%` }} className="bg-rose-500" title={`Down ${dn}%`} />
-        <div style={{ width: `${sw}%` }} className="bg-slate-400" title={`Sideways ${sw}%`} />
-        <div style={{ width: `${up}%` }} className="bg-emerald-500" title={`Up ${up}%`} />
+    <div className={compact ? "w-full min-w-[120px] max-w-[168px]" : "w-full"}>
+      <div className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-white/[0.06]">
+        <div
+          style={{ width: `${dn}%` }}
+          className="bg-down/85 transition-all duration-300"
+          title={`Down ${dn}%`}
+        />
+        <div
+          style={{ width: `${sw}%` }}
+          className="bg-slate-400/45 transition-all duration-300"
+          title={`Sideways ${sw}%`}
+        />
+        <div
+          style={{ width: `${up}%` }}
+          className="bg-up/85 transition-all duration-300"
+          title={`Up ${up}%`}
+        />
       </div>
-      <div className="mt-1 flex justify-between text-[11px] font-mono text-slate-400">
-        <span className="text-rose-300">D {dn.toFixed(1)}%</span>
-        <span>S {sw.toFixed(1)}%</span>
-        <span className="text-emerald-300">U {up.toFixed(1)}%</span>
+      <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-ink-muted tabular">
+        <span className="text-down/90">D {dn.toFixed(compact ? 0 : 1)}%</span>
+        <span>S {sw.toFixed(compact ? 0 : 1)}%</span>
+        <span className="text-up/90">U {up.toFixed(compact ? 0 : 1)}%</span>
       </div>
     </div>
   );

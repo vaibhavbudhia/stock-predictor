@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search, Star, Save } from "lucide-react";
+import { RefreshCw, Save, Search, SlidersHorizontal, Star } from "lucide-react";
 import { api } from "../api/client";
 import type { PredictionContract, ScannerResponse } from "../types/api";
 import { BigMoveBadge, useBigMoves } from "../components/BigMove";
@@ -25,6 +25,7 @@ export function ScannerPage({
   const [signalFilter, setSignalFilter] = useState("ALL");
   const [onlyWatchlist, setOnlyWatchlist] = useState(false);
   const [search, setSearch] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [data, setData] = useState<ScannerResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,14 +54,14 @@ export function ScannerPage({
   }, [timeframe, threshold, minMargin, allowDelayed]);
 
   const handleGenerateAndLog = async () => {
-    setLogMsg("Logging...");
+    setLogMsg("Logging snapshot...");
     try {
       const res = await api.generatePredictions({
         abstain_threshold: threshold,
         min_margin: minMargin,
         allow_delayed: allowDelayed,
       });
-      setLogMsg(`Checked ${res.count} • inserted ${res.inserted_into_log} new record(s) into immutable log.`);
+      setLogMsg(`Checked ${res.count} • inserted ${res.inserted_into_log} new record(s) into log.`);
     } catch (e) {
       setLogMsg(`Failed: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -83,98 +84,72 @@ export function ScannerPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-white">Market Scanner</h2>
-          <p className="text-xs text-slate-400">
-            Ranked by transparent Opportunity Score (prioritisation measure, not probability of profit).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => void load()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </button>
-          <button
-            onClick={() => void handleGenerateAndLog()}
-            disabled={timeframe !== "1d"}
-            title={timeframe !== "1d" ? "Only 1-day predictions can be logged" : undefined}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
-          >
-            <Save className="h-3.5 w-3.5" /> Generate &amp; Log Snapshot
-          </button>
-        </div>
-      </div>
-
-      {logMsg && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-950/30 px-3.5 py-2 text-xs text-sky-200">
-          {logMsg}
+      {/* KPI strip */}
+      {data && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Universe scored" value={String(data.count)} />
+          <Stat label="Actionable signals" value={String(data.actionable_count)} accent="text-up" />
+          <Stat label="Abstained" value={String(data.abstained_count)} accent="text-warn" />
+          <Stat label="Model version" value={data.model_version} mono />
         </div>
       )}
 
-      {/* Controls */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 md:grid-cols-7">
-        <label className="text-xs text-slate-400">
-          Timeframe
-          <select
-            value={timeframe}
-            onChange={(e) => setTimeframe(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-          >
-            <option value="5m">5 min</option>
-            <option value="15m">15 min</option>
-            <option value="1h">1 hour</option>
-            <option value="1d">1 day</option>
-          </select>
-        </label>
+      {/* Action & Filter Card */}
+      <div className="card space-y-3.5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Segmented timeframe switcher */}
+          <div className="inline-flex rounded-xl bg-canvas/75 p-1">
+            {[
+              { id: "5m", label: "5m" },
+              { id: "15m", label: "15m" },
+              { id: "1h", label: "1h" },
+              { id: "1d", label: "1d" },
+            ].map((tf) => (
+              <button
+                key={tf.id}
+                onClick={() => setTimeframe(tf.id)}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  timeframe === tf.id
+                    ? "bg-surface-raised text-ink shadow-xs"
+                    : "text-ink-muted hover:text-ink-secondary"
+                }`}
+              >
+                {tf.label}
+              </button>
+            ))}
+          </div>
 
-        <label className="text-xs text-slate-400">
-          Sort by
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "score_desc" | "symbol_asc" | "exp_ret_desc")}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-          >
-            <option value="score_desc">Score (high–low)</option>
-            <option value="symbol_asc">Symbol (A–Z)</option>
-            <option value="exp_ret_desc">Exp. return</option>
-          </select>
-        </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => void load()} className="btn-secondary">
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </button>
+            <button
+              onClick={() => void handleGenerateAndLog()}
+              disabled={timeframe !== "1d"}
+              title={timeframe !== "1d" ? "Only 1-day predictions can be logged" : undefined}
+              className="btn-primary"
+            >
+              <Save className="h-3.5 w-3.5" /> Log Snapshot
+            </button>
+          </div>
+        </div>
 
-        <label className="text-xs text-slate-400">
-          Min confidence ({threshold.toFixed(2)})
-          <input
-            type="range"
-            min={0.33}
-            max={0.65}
-            step={0.01}
-            value={threshold}
-            onChange={(e) => setThreshold(Number(e.target.value))}
-            className="mt-2.5 w-full accent-sky-500"
-          />
-        </label>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative flex-1 sm:min-w-[200px] sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search symbol..."
+              className="control w-full py-2 pr-3 pl-9 text-xs"
+            />
+          </div>
 
-        <label className="text-xs text-slate-400">
-          Min margin ({minMargin.toFixed(2)})
-          <input
-            type="range"
-            min={0}
-            max={0.25}
-            step={0.01}
-            value={minMargin}
-            onChange={(e) => setMinMargin(Number(e.target.value))}
-            className="mt-2.5 w-full accent-sky-500"
-          />
-        </label>
-
-        <label className="text-xs text-slate-400">
-          Signal
           <select
             value={signalFilter}
             onChange={(e) => setSignalFilter(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
+            aria-label="Filter by signal"
+            className="control px-3 py-2 text-xs"
           >
             <option value="ALL">All signals</option>
             <option value="Bullish">Bullish</option>
@@ -182,157 +157,261 @@ export function ScannerPage({
             <option value="Neutral">Neutral</option>
             <option value="No-signal">No-signal</option>
           </select>
-        </label>
 
-        <label className="text-xs text-slate-400">
-          Search symbol
-          <div className="relative mt-1">
-            <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-500" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="RELIANCE..."
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-2 pl-8 text-xs text-slate-100"
-            />
-          </div>
-        </label>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "score_desc" | "symbol_asc" | "exp_ret_desc")}
+            aria-label="Sort results"
+            className="control px-3 py-2 text-xs"
+          >
+            <option value="score_desc">Sort: Score</option>
+            <option value="symbol_asc">Sort: Symbol</option>
+            <option value="exp_ret_desc">Sort: Exp. return</option>
+          </select>
 
-        <div className="flex flex-col justify-end gap-1.5 text-xs text-slate-300">
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={onlyWatchlist}
-              onChange={(e) => setOnlyWatchlist(e.target.checked)}
-              className="accent-amber-400"
-            />
-            Watchlist only ({watchlist.length})
-          </label>
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={allowDelayed}
-              onChange={(e) => setAllowDelayed(e.target.checked)}
-              className="accent-sky-500"
-            />
-            Allow delayed data
-          </label>
+          <button
+            type="button"
+            onClick={() => setOnlyWatchlist((v) => !v)}
+            aria-pressed={onlyWatchlist}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+              onlyWatchlist
+                ? "border-warn/40 bg-warn-soft text-warn"
+                : "border-hairline-strong bg-canvas/50 text-ink-secondary hover:text-ink"
+            }`}
+          >
+            <Star className={`h-3.5 w-3.5 ${onlyWatchlist ? "fill-warn" : ""}`} />
+            Watchlist ({watchlist.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            aria-expanded={showAdvanced}
+            className={`btn-ghost sm:ml-auto ${showAdvanced ? "bg-white/[0.06] text-ink" : ""}`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Gates
+          </button>
         </div>
+
+        {/* Collapsible Advanced Threshold Controls */}
+        {showAdvanced && (
+          <div className="grid grid-cols-1 gap-4 border-t border-hairline pt-3.5 sm:grid-cols-3">
+            <label className="text-xs text-ink-secondary">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span>Min confidence</span>
+                <span className="font-mono text-ink tabular">{threshold.toFixed(2)}</span>
+              </div>
+              <input
+                type="range"
+                min={0.33}
+                max={0.65}
+                step={0.01}
+                value={threshold}
+                onChange={(e) => setThreshold(Number(e.target.value))}
+                className="w-full accent-accent"
+              />
+            </label>
+
+            <label className="text-xs text-ink-secondary">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span>Min margin</span>
+                <span className="font-mono text-ink tabular">{minMargin.toFixed(2)}</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={0.25}
+                step={0.01}
+                value={minMargin}
+                onChange={(e) => setMinMargin(Number(e.target.value))}
+                className="w-full accent-accent"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2.5 self-end pb-1 text-xs text-ink-secondary">
+              <input
+                type="checkbox"
+                checked={allowDelayed}
+                onChange={(e) => setAllowDelayed(e.target.checked)}
+                className="h-4 w-4 rounded accent-accent"
+              />
+              Allow delayed market data
+            </label>
+          </div>
+        )}
       </div>
 
-      {/* Summary pills */}
-      {data && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Universe scored" value={String(data.count)} />
-          <Stat label="Actionable signals" value={String(data.actionable_count)} accent="text-emerald-300" />
-          <Stat label="Abstained (No-signal)" value={String(data.abstained_count)} accent="text-amber-300" />
-          <Stat label="Model version" value={data.model_version} mono />
+      {logMsg && (
+        <div className="rounded-xl border border-accent/20 bg-accent-soft/60 px-4 py-2.5 text-xs text-ink">
+          {logMsg}
         </div>
       )}
 
       {loading && <LoadingCard label="Running calibrated inference across universe..." />}
       {!loading && error && <ErrorCard title="Scanner unavailable" message={error} />}
       {!loading && !error && rows.length === 0 && (
-        <EmptyCard title="No symbols match filters" message="Try relaxing the signal filter, search box, or watchlist toggle." />
+        <EmptyCard
+          title="No symbols match your filters"
+          message="Try relaxing the signal filter, search query, or watchlist toggle."
+        />
       )}
 
       {!loading && !error && rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-900 text-[11px] uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="px-3 py-3">Watch</th>
-                <th className="px-3 py-3">Symbol</th>
-                <th className="px-3 py-3 text-right">Score</th>
-                <th className="px-3 py-3">Signal &amp; Gate</th>
-                <th className="px-3 py-3">Probabilities (D / S / U)</th>
-                <th className="px-3 py-3 text-right">Exp. Ret*</th>
-                <th className="px-3 py-3">Uncertainty</th>
-                <th className="px-3 py-3">Data</th>
-                <th className="px-3 py-3">Target</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {rows.map((p) => {
-                const starred = watchlist.includes(p.instrument_id);
-                return (
-                  <tr
-                    key={p.prediction_id}
-                    className="transition hover:bg-slate-800/40"
-                  >
-                    <td className="px-3 py-3">
+        <>
+          {/* Desktop Table */}
+          <div className="card hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-hairline bg-white/[0.015]">
+                  <tr>
+                    <th className="th-cell w-10"></th>
+                    <th className="th-cell">Symbol</th>
+                    <th className="th-cell text-right">Score</th>
+                    <th className="th-cell">Signal</th>
+                    <th className="th-cell">Probabilities</th>
+                    <th className="th-cell text-right">Exp. Ret*</th>
+                    <th className="th-cell">Uncertainty</th>
+                    <th className="th-cell">Data</th>
+                    <th className="th-cell">Target</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {rows.map((p) => {
+                    const starred = watchlist.includes(p.instrument_id);
+                    return (
+                      <tr key={p.prediction_id} className="transition hover:bg-white/[0.025]">
+                        <td className="px-4 py-3.5 pr-1">
+                          <button
+                            onClick={() => onToggleWatch(p.instrument_id)}
+                            className="cursor-pointer text-ink-muted transition hover:text-warn"
+                            title={starred ? "Remove from watchlist" : "Add to watchlist"}
+                          >
+                            <Star className={`h-4 w-4 ${starred ? "fill-warn text-warn" : ""}`} />
+                          </button>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <button
+                            onClick={() => onSelectStock(p.instrument_id)}
+                            className="cursor-pointer font-semibold text-ink transition hover:text-accent"
+                          >
+                            {p.instrument_id}
+                          </button>
+                          <BigMoveBadge report={bigMove(p.instrument_id)} />
+                          {p.research_only && (
+                            <div className="mt-0.5 text-[10px] text-ink-muted">research-only</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-sm font-semibold text-ink tabular">
+                          {p.opportunity_score.toFixed(1)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <SignalBadge signal={p.signal} reason={p.signal_reason} />
+                          <div className="mt-1 max-w-[160px] truncate text-[10px] text-ink-muted" title={p.signal_reason}>
+                            {p.signal_reason}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <ProbabilityBar probs={p.direction_probabilities} compact />
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono tabular">
+                          {p.expected_return !== null ? (
+                            <span className={p.expected_return >= 0 ? "text-up" : "text-down"}>
+                              {p.expected_return >= 0 ? "+" : ""}
+                              {(p.expected_return * 100).toFixed(2)}%
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-ink-secondary">
+                          <div className="capitalize">{p.uncertainty.level}</div>
+                          <div className="font-mono text-[10px] text-ink-muted tabular">
+                            H={p.uncertainty.entropy_normalized.toFixed(2)} m={p.uncertainty.margin.toFixed(2)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <DataStatusBadge status={p.data_status} title={p.data_status_reason} />
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-ink-muted tabular whitespace-nowrap">
+                          {p.target_date}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="border-t border-hairline px-4 py-2.5 text-[11px] text-ink-muted">
+              *Expected return is a directional volatility-scaled heuristic, not a calibrated regression target.
+            </p>
+          </div>
+
+          {/* Mobile Card List */}
+          <div className="grid grid-cols-1 gap-3 md:hidden">
+            {rows.map((p) => {
+              const starred = watchlist.includes(p.instrument_id);
+              return (
+                <div key={p.prediction_id} className="card space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
                       <button
                         onClick={() => onToggleWatch(p.instrument_id)}
-                        className="cursor-pointer text-slate-500 hover:text-amber-300"
-                        title={starred ? "Remove from watchlist" : "Add to watchlist"}
+                        className="mt-0.5 cursor-pointer text-ink-muted hover:text-warn"
                       >
-                        <Star className={`h-4 w-4 ${starred ? "fill-amber-400 text-amber-400" : ""}`} />
+                        <Star className={`h-4 w-4 ${starred ? "fill-warn text-warn" : ""}`} />
                       </button>
-                    </td>
-                    <td className="px-3 py-3">
-                      <button
-                        onClick={() => onSelectStock(p.instrument_id)}
-                        className="cursor-pointer font-semibold text-sky-300 hover:underline"
-                      >
-                        {p.instrument_id}
-                      </button>
-                      <BigMoveBadge report={bigMove(p.instrument_id)} />
-                      {p.research_only && (
-                        <div className="text-[10px] text-amber-400/90">research-only</div>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono text-sm font-bold text-white">
-                      {p.opportunity_score.toFixed(1)}
-                    </td>
-                    <td className="px-3 py-3">
-                      <SignalBadge signal={p.signal} reason={p.signal_reason} />
-                      <div className="mt-1 font-mono text-[10px] text-slate-500">
-                        {p.signal_reason}
+                      <div>
+                        <button
+                          onClick={() => onSelectStock(p.instrument_id)}
+                          className="cursor-pointer text-sm font-semibold text-ink hover:text-accent"
+                        >
+                          {p.instrument_id}
+                        </button>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <SignalBadge signal={p.signal} reason={p.signal_reason} />
+                          <DataStatusBadge status={p.data_status} />
+                        </div>
+                        <BigMoveBadge report={bigMove(p.instrument_id)} />
                       </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <ProbabilityBar probs={p.direction_probabilities} compact />
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono">
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-ink-muted">Score</div>
+                      <div className="font-mono text-lg font-semibold text-ink tabular">
+                        {p.opportunity_score.toFixed(1)}
+                      </div>
+                    </div>
+                  </div>
+                  <ProbabilityBar probs={p.direction_probabilities} />
+                  <div className="flex items-center justify-between border-t border-hairline pt-2.5 text-[11px] text-ink-muted">
+                    <span>
+                      Exp. ret:{" "}
                       {p.expected_return !== null ? (
-                        <span className={p.expected_return >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                        <span className={`font-mono ${p.expected_return >= 0 ? "text-up" : "text-down"}`}>
                           {p.expected_return >= 0 ? "+" : ""}
                           {(p.expected_return * 100).toFixed(2)}%
                         </span>
                       ) : (
-                        <span className="text-slate-500">—</span>
+                        "—"
                       )}
-                    </td>
-                    <td className="px-3 py-3 font-mono text-[11px] text-slate-300">
-                      <div className="capitalize">{p.uncertainty.level}</div>
-                      <div className="text-[10px] text-slate-500">
-                        H={p.uncertainty.entropy_normalized.toFixed(2)} m={p.uncertainty.margin.toFixed(2)}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <DataStatusBadge status={p.data_status} title={p.data_status_reason} />
-                    </td>
-                    <td className="px-3 py-3 font-mono text-[11px] text-slate-400">
-                      {p.target_date}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="border-t border-slate-800 px-4 py-2 text-[10px] text-slate-500">
-            *Expected return is a directional volatility-scaled heuristic, not a calibrated regression target.
-          </p>
-        </div>
+                    </span>
+                    <span className="font-mono">{p.target_date}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, accent = "text-white", mono = false }: { label: string; value: string; accent?: string; mono?: boolean }) {
+function Stat({ label, value, accent = "text-ink", mono = false }: { label: string; value: string; accent?: string; mono?: boolean }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
-      <div className="text-[11px] text-slate-400">{label}</div>
-      <div className={`mt-1 truncate text-base font-bold ${accent} ${mono ? "font-mono text-xs" : ""}`}>
+    <div className="card px-4 py-3.5">
+      <div className="text-[11px] text-ink-muted">{label}</div>
+      <div className={`mt-1 truncate font-semibold ${accent} ${mono ? "font-mono text-xs pt-1" : "font-mono text-xl tabular"}`}>
         {value}
       </div>
     </div>

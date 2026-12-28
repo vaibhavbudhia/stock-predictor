@@ -3,10 +3,10 @@ import {
   Bell,
   CheckCircle2,
   Clock,
+  Info,
   Play,
   Radio,
   RefreshCw,
-  ShieldAlert,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
@@ -40,21 +40,36 @@ function Sparkline({ bars }: { bars: Array<{ close: number }> }) {
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
-  const w = 640;
-  const h = 150;
-  const pad = 12;
-  const pts = values
-    .map((v, i) => {
-      const x = pad + (i / (values.length - 1)) * (w - pad * 2);
-      const y = h - pad - ((v - min) / span) * (h - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const w = 680;
+  const h = 160;
+  const padX = 10;
+  const padY = 14;
+  const coords = values.map((v, i) => ({
+    x: padX + (i / (values.length - 1)) * (w - padX * 2),
+    y: h - padY - ((v - min) / span) * (h - padY * 2),
+  }));
+  const line = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const area = `${line} L${coords[coords.length - 1].x.toFixed(1)},${h - padY} L${coords[0].x.toFixed(1)},${h - padY} Z`;
   const up = values[values.length - 1] >= values[0];
-  const color = up ? "#34d399" : "#fb7185";
+  const color = up ? "#34d399" : "#f47285";
+  const gradId = up ? "spark-up" : "spark-down";
+
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-40 w-full">
-      <polyline fill="none" stroke={color} strokeWidth="2.2" points={pts} />
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-44 w-full">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.2" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#${gradId})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle
+        cx={coords[coords.length - 1].x}
+        cy={coords[coords.length - 1].y}
+        r="3.5"
+        fill={color}
+      />
     </svg>
   );
 }
@@ -100,7 +115,7 @@ export function LiveMonitorPage({
       setJobs(jb);
       setIntraday(intra);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Month 5 live data");
+      setError(err instanceof Error ? err.message : "Failed to load live monitor data");
     } finally {
       setLoading(false);
     }
@@ -110,7 +125,6 @@ export function LiveMonitorPage({
     loadAll();
   }, [loadAll]);
 
-  // Merge WebSocket quote updates live into displayed table
   const mergedQuotes = quotes.map((q) => wsQuotes[q.symbol] ?? q);
 
   const handleEvaluateAlerts = async () => {
@@ -152,137 +166,120 @@ export function LiveMonitorPage({
     }
   };
 
-  if (loading) return <LoadingCard label="Loading Month 5 live feeds, alerts & scheduler..." />;
+  if (loading) return <LoadingCard label="Loading live feeds, alerts & scheduler..." />;
+
+  const unreadCount = alerts.filter((a) => !a.acknowledged).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {error && <ErrorCard title="Live feed error" message={error} />}
 
-      {/* Top status bar */}
-      <div className="grid gap-3 md:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>WebSocket Stream</span>
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card px-4 py-3.5">
+          <div className="flex items-center justify-between text-[11px] text-ink-muted">
+            <span>WebSocket</span>
             <Radio
-              className={`h-4 w-4 ${
-                streamStatus === "live" ? "text-emerald-400" : "text-amber-400"
-              }`}
+              className={`h-3.5 w-3.5 ${streamStatus === "live" ? "text-up" : "text-warn"}`}
             />
           </div>
-          <div className="mt-1.5 font-mono text-lg font-bold capitalize text-white">
+          <div className="mt-1 font-mono text-lg font-semibold capitalize text-ink">
             {streamStatus}
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            {wsLastEventUtc ? `Last frame: ${wsLastEventUtc.slice(11, 19)} UTC` : "Awaiting frame"}
+          <div className="mt-0.5 text-[11px] text-ink-muted">
+            {wsLastEventUtc ? `${wsLastEventUtc.slice(11, 19)} UTC` : "Awaiting frame"}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="text-xs text-slate-400">Feed Provider</div>
-          <div className="mt-1.5 font-mono text-lg font-bold text-white">
+        <div className="card px-4 py-3.5">
+          <div className="text-[11px] text-ink-muted">Feed provider</div>
+          <div className="mt-1 truncate font-mono text-lg font-semibold text-ink">
             {feedStatus?.provider ?? "—"}
           </div>
-          <div className="mt-1 text-[11px] text-amber-300/90">
+          <div className="mt-0.5 truncate text-[11px] text-ink-muted">
             {feedStatus?.is_licensed_commercial
-              ? "Commercially licensed"
+              ? "Licensed commercial"
               : `${feedStatus?.feed_mode ?? "dev"} • non-commercial`}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Unread Alerts</span>
-            <Bell className="h-4 w-4 text-sky-400" />
+        <div className="card px-4 py-3.5">
+          <div className="flex items-center justify-between text-[11px] text-ink-muted">
+            <span>Unread alerts</span>
+            <Bell className="h-3.5 w-3.5 text-accent" />
           </div>
-          <div className="mt-1.5 font-mono text-lg font-bold text-white">
-            {alerts.filter((a) => !a.acknowledged).length}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            {alerts.length} total stored
-          </div>
+          <div className="mt-1 font-mono text-lg font-semibold text-ink tabular">{unreadCount}</div>
+          <div className="mt-0.5 text-[11px] text-ink-muted">{alerts.length} total stored</div>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Scheduler Backend</span>
-            <Clock className="h-4 w-4 text-indigo-400" />
+        <div className="card px-4 py-3.5">
+          <div className="flex items-center justify-between text-[11px] text-ink-muted">
+            <span>Scheduler</span>
+            <Clock className="h-3.5 w-3.5 text-ink-muted" />
           </div>
-          <div className="mt-1.5 font-mono text-sm font-bold text-white">
+          <div className="mt-1 truncate font-mono text-sm font-semibold text-ink pt-0.5">
             {jobs?.backend ?? "—"}
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            {jobs?.running ? "Auto-running" : "Manual trigger mode"} • Celery-ready
+          <div className="mt-1 text-[11px] text-ink-muted">
+            {jobs?.running ? "Auto-running" : "Manual mode"}
           </div>
         </div>
       </div>
 
-      {/* Feed Licensing Banner */}
-      {feedStatus && !feedStatus.is_licensed_commercial && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 text-xs text-amber-200">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <div>
-            <strong>Feed Licensing Notice:</strong> {feedStatus.notice} Switch via{" "}
-            <code className="font-mono text-amber-100">MARKETPULSE_FEED_PROVIDER=simulated</code>{" "}
-            for deterministic offline demos, or plug a licensed NSE vendor into{" "}
-            <code className="font-mono text-amber-100">services/feeds.py</code> for live commercial
-            redistribution.
-          </div>
-        </div>
-      )}
-
-      {/* Action Strip */}
+      {/* Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={loadAll}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh Quotes &amp; Jobs
+          <button onClick={loadAll} className="btn-secondary">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
-          <button
-            onClick={handleEvaluateAlerts}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
-          >
-            <Bell className="h-3.5 w-3.5" /> Evaluate Signal Alerts
+          <button onClick={handleEvaluateAlerts} className="btn-primary">
+            <Bell className="h-3.5 w-3.5" /> Evaluate alerts
           </button>
         </div>
-        {busyMsg && <span className="font-mono text-xs text-sky-300">{busyMsg}</span>}
+        {busyMsg && (
+          <span className="rounded-lg bg-accent-soft px-3 py-1.5 text-xs text-accent">
+            {busyMsg}
+          </span>
+        )}
       </div>
 
       {/* Live Quote Grid */}
-      <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white">
-            Live / Delayed Quote Stream ({mergedQuotes.length} symbols)
+      <section className="card p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-ink">
+            Quote stream <span className="font-normal text-ink-muted">({mergedQuotes.length})</span>
           </h2>
-          <span className="text-[11px] text-slate-400">
-            Broadcast automatically over <code className="font-mono">/ws/stream</code>
+          <span className="text-[11px] text-ink-muted">
+            Updates automatically over <code className="font-mono">/ws/stream</code>
           </span>
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           {mergedQuotes.map((q) => {
             const up = q.change_pct >= 0;
             return (
               <button
                 key={q.symbol}
                 onClick={() => onSelectStock(q.symbol)}
-                className="cursor-pointer rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-left transition hover:border-sky-500/50"
+                className="group cursor-pointer rounded-xl border border-hairline bg-canvas/55 p-3.5 text-left transition hover:border-hairline-strong hover:bg-surface-hover"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-white">{q.symbol}</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase text-slate-400">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate font-mono text-xs font-semibold text-ink group-hover:text-accent">
+                    {q.symbol.replace(".NS", "")}
+                  </span>
+                  <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[9px] font-medium uppercase text-ink-muted">
                     {q.feed_status}
                   </span>
                 </div>
-                <div className="mt-1.5 font-mono text-base font-bold text-slate-100">
+                <div className="mt-2 font-mono text-base font-semibold text-ink tabular">
                   {q.price > 0 ? `₹${q.price.toFixed(2)}` : "N/A"}
                 </div>
                 <div
-                  className={`mt-0.5 inline-flex items-center gap-1 font-mono text-xs ${
-                    up ? "text-emerald-400" : "text-rose-400"
+                  className={`mt-1 inline-flex items-center gap-1 font-mono text-[11px] tabular ${
+                    q.price <= 0 ? "text-ink-muted" : up ? "text-up" : "text-down"
                   }`}
                 >
-                  {up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                  {q.price > 0 &&
+                    (up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />)}
                   {q.price > 0 ? `${up ? "+" : ""}${q.change_pct.toFixed(2)}%` : "offline"}
                 </div>
               </button>
@@ -292,92 +289,98 @@ export function LiveMonitorPage({
       </section>
 
       {/* Intraday Preview */}
-      <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="card p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-white">
-              Intraday Candle Feed Preview ({intradaySym} • {interval})
+            <h2 className="text-sm font-semibold text-ink">
+              Intraday preview{" "}
+              <span className="font-normal text-ink-muted">
+                • {intradaySym.replace(".NS", "")} ({interval})
+              </span>
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="mt-0.5 text-xs text-ink-muted">
               {intraday?.note ?? "Connecting to intraday provider..."}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={intradaySym}
               onChange={(e) => setIntradaySym(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white"
+              aria-label="Select stock for intraday chart"
+              className="control px-3 py-1.5 font-mono text-xs"
             >
               {STARTER_SYMBOLS.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {s.replace(".NS", "")}
                 </option>
               ))}
             </select>
-            {(["5m", "15m", "1h"] as const).map((iv) => (
-              <button
-                key={iv}
-                onClick={() => setIntervalVal(iv)}
-                className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs ${
-                  interval === iv
-                    ? "bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/40"
-                    : "bg-slate-800 text-slate-400 hover:text-white"
-                }`}
-              >
-                {iv}
-              </button>
-            ))}
+            <div className="inline-flex rounded-lg bg-canvas/75 p-0.5">
+              {(["5m", "15m", "1h"] as const).map((iv) => (
+                <button
+                  key={iv}
+                  onClick={() => setIntervalVal(iv)}
+                  className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs transition ${
+                    interval === iv
+                      ? "bg-surface-raised text-ink shadow-xs"
+                      : "text-ink-muted hover:text-ink-secondary"
+                  }`}
+                >
+                  {iv}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="mt-3 rounded-lg border border-slate-800/80 bg-slate-950/60 p-3">
+        <div className="mt-4 rounded-xl bg-canvas/55 p-3">
           {intraday && intraday.bars.length > 0 ? (
             <Sparkline bars={intraday.bars} />
           ) : (
-            <div className="py-10 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-ink-muted">
               No intraday bars returned by provider right now.
             </div>
           )}
         </div>
       </section>
 
+      {/* Alerts & Jobs */}
       <div className="grid gap-5 lg:grid-cols-2">
-        {/* Alerts Inbox */}
-        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h2 className="mb-3 text-sm font-semibold text-white">Signal &amp; Data Alerts</h2>
+        <section className="card p-5">
+          <h2 className="mb-3.5 text-sm font-semibold text-ink">Signal &amp; data alerts</h2>
           {alerts.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-500">
-              No alerts emitted yet. Click &ldquo;Evaluate Signal Alerts&rdquo; to scan for changes.
+            <p className="py-10 text-center text-xs text-ink-muted">
+              No alerts emitted yet. Click &ldquo;Evaluate alerts&rdquo; to scan for changes.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {alerts.map((a) => (
                 <div
                   key={a.alert_id}
-                  className={`rounded-lg border p-3 ${
+                  className={`rounded-xl border p-3.5 transition ${
                     a.acknowledged
-                      ? "border-slate-800 bg-slate-950/40 opacity-65"
+                      ? "border-hairline bg-canvas/35 opacity-60"
                       : a.severity === "critical"
-                        ? "border-rose-500/40 bg-rose-950/20"
-                        : "border-sky-500/30 bg-sky-950/15"
+                        ? "border-down/25 bg-down-soft/50"
+                        : "border-accent/20 bg-accent-soft/40"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-semibold text-white">{a.title}</div>
-                      <p className="mt-0.5 text-[11px] text-slate-300">{a.message}</p>
-                      <div className="mt-1 font-mono text-[10px] text-slate-500">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-ink">{a.title}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-ink-secondary">{a.message}</p>
+                      <div className="mt-1.5 font-mono text-[10px] text-ink-muted">
                         {a.alert_type} • {a.as_of_date} • {a.model_version}
                       </div>
                     </div>
                     {!a.acknowledged ? (
                       <button
                         onClick={() => handleAck(a.alert_id)}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[10px] font-medium text-slate-200 hover:bg-slate-700"
+                        className="btn-secondary shrink-0 px-2.5 py-1 text-[11px]"
                       >
                         <CheckCircle2 className="h-3 w-3" /> Ack
                       </button>
                     ) : (
-                      <span className="text-[10px] text-emerald-400">Read</span>
+                      <span className="shrink-0 text-[11px] text-up">Read</span>
                     )}
                   </div>
                 </div>
@@ -386,52 +389,57 @@ export function LiveMonitorPage({
           )}
         </section>
 
-        {/* Background Scheduler */}
-        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h2 className="mb-3 text-sm font-semibold text-white">Scheduled Jobs</h2>
-          <div className="space-y-2.5">
+        <section className="card p-5">
+          <h2 className="mb-3.5 text-sm font-semibold text-ink">Scheduled jobs</h2>
+          <div className="divide-y divide-hairline">
             {(jobs?.jobs ?? []).map((j) => (
-              <div
-                key={j.name}
-                className="rounded-lg border border-slate-800 bg-slate-950/60 p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-mono text-xs font-bold text-white">{j.name}</div>
-                    <p className="mt-0.5 text-[11px] text-slate-400">{j.description}</p>
-                    <div className="mt-1.5 font-mono text-[10px] text-slate-500">
-                      every {j.interval_seconds}s • runs: {j.run_count} • errors: {j.error_count} •
-                      status:{" "}
-                      <span
-                        className={
-                          j.last_status === "ok"
-                            ? "text-emerald-400"
-                            : j.last_status === "error"
-                              ? "text-rose-400"
-                              : "text-slate-400"
-                        }
-                      >
-                        {j.last_status}
-                      </span>
-                    </div>
-                    {j.last_error && (
-                      <div className="mt-1 font-mono text-[10px] text-rose-300">
-                        {j.last_error}
-                      </div>
-                    )}
+              <div key={j.name} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <div className="font-mono text-xs font-medium text-ink">{j.name}</div>
+                  <p className="mt-0.5 text-xs text-ink-muted">{j.description}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 font-mono text-[10px] text-ink-muted tabular">
+                    <span>every {j.interval_seconds}s</span>
+                    <span>runs: {j.run_count}</span>
+                    <span>errors: {j.error_count}</span>
+                    <span
+                      className={
+                        j.last_status === "ok"
+                          ? "text-up"
+                          : j.last_status === "error"
+                            ? "text-down"
+                            : ""
+                      }
+                    >
+                      {j.last_status}
+                    </span>
                   </div>
-                  <button
-                    onClick={() => handleRunJob(j.name)}
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-slate-800"
-                  >
-                    <Play className="h-3 w-3" /> Run
-                  </button>
+                  {j.last_error && (
+                    <div className="mt-1 font-mono text-[10px] text-down">{j.last_error}</div>
+                  )}
                 </div>
+                <button
+                  onClick={() => handleRunJob(j.name)}
+                  className="btn-secondary shrink-0 px-2.5 py-1.5 text-[11px]"
+                >
+                  <Play className="h-3 w-3" /> Run
+                </button>
               </div>
             ))}
           </div>
         </section>
       </div>
+
+      {/* Subtle Licensing Footnote */}
+      {feedStatus && !feedStatus.is_licensed_commercial && (
+        <div className="flex items-start gap-2.5 rounded-xl bg-white/[0.025] px-4 py-3 text-[11px] leading-relaxed text-ink-muted">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-muted" />
+          <span>
+            <strong className="font-medium text-ink-secondary">Feed notice:</strong>{" "}
+            {feedStatus.notice} Use <code className="font-mono">MARKETPULSE_FEED_PROVIDER=simulated</code>{" "}
+            for offline demos or plug a licensed vendor into <code className="font-mono">services/feeds.py</code>.
+          </span>
+        </div>
+      )}
     </div>
   );
 }

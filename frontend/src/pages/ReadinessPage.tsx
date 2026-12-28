@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, RefreshCw } from "lucide-react";
 import { m6Api } from "../api/m6Client";
 import type {
   ComplianceReadinessResponse,
@@ -10,12 +10,12 @@ import { ErrorCard, LoadingCard } from "../components/StatusBanner";
 
 function badgeClass(status: string): string {
   if (status === "ready" || status === "pass" || status === "stable")
-    return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+    return "bg-up-soft text-up";
   if (status === "partial" || status === "warn" || status === "watch" || status === "research_only")
-    return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+    return "bg-warn-soft text-warn";
   if (status === "blocked_external" || status === "drift_detected")
-    return "bg-rose-500/15 text-rose-300 border-rose-500/30";
-  return "bg-slate-800 text-slate-300 border-slate-700";
+    return "bg-down-soft text-down";
+  return "bg-white/[0.06] text-ink-secondary";
 }
 
 export function ReadinessPage() {
@@ -41,7 +41,7 @@ export function ReadinessPage() {
       setCompliance(comp);
       setMetricsRaw(txt);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Month 6 ops data");
+      setError(err instanceof Error ? err.message : "Failed to load ops data");
     } finally {
       setLoading(false);
     }
@@ -54,24 +54,12 @@ export function ReadinessPage() {
   if (loading) return <LoadingCard label="Loading monitoring, security audit & beta readiness..." />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="h-5 w-5 text-sky-400" />
-          <div>
-            <h2 className="text-lg font-bold text-white">
-              Operations, Security &amp; Limited-Beta Readiness
-            </h2>
-            <p className="text-xs text-slate-400">
-              Prometheus <code className="font-mono">/metrics</code>, drift monitor, security audit
-              &amp; all 11 Blueprint &sect;9 acceptance criteria
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={loadAll}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
-        >
+        <p className="text-xs text-ink-secondary">
+          Prometheus metrics, drift monitor, security checks &amp; beta launch criteria
+        </p>
+        <button onClick={loadAll} className="btn-secondary">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </button>
       </div>
@@ -80,53 +68,52 @@ export function ReadinessPage() {
 
       {/* KPI Strip */}
       {monitoring && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-xs text-slate-400">Total Requests</div>
-            <div className="mt-1 font-mono text-xl font-bold text-white">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="card px-4 py-3.5">
+            <div className="text-[11px] text-ink-muted">Total requests</div>
+            <div className="mt-1 font-mono text-xl font-semibold text-ink tabular">
               {monitoring.metrics.total_requests}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
-              Error rate: {monitoring.metrics.error_rate_pct}% &bull; Uptime:{" "}
-              {monitoring.metrics.uptime_seconds}s
+            <div className="mt-0.5 text-[11px] text-ink-muted">
+              Errors: {monitoring.metrics.error_rate_pct}% • Up {monitoring.metrics.uptime_seconds}s
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-xs text-slate-400">Latency (p50 / p95 / p99)</div>
-            <div className="mt-1 font-mono text-base font-bold text-white">
+          <div className="card px-4 py-3.5">
+            <div className="text-[11px] text-ink-muted">Latency (p50 / p95 / p99)</div>
+            <div className="mt-1 font-mono text-sm font-semibold text-ink tabular pt-1">
               {monitoring.metrics.latency_ms.p50} / {monitoring.metrics.latency_ms.p95} /{" "}
               {monitoring.metrics.latency_ms.p99} ms
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
-              Avg: {monitoring.metrics.latency_ms.avg} ms ({monitoring.metrics.latency_ms.samples}{" "}
+            <div className="mt-1 text-[11px] text-ink-muted">
+              Avg {monitoring.metrics.latency_ms.avg} ms ({monitoring.metrics.latency_ms.samples}{" "}
               samples)
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-xs text-slate-400">Model Drift Status</div>
+          <div className="card px-4 py-3.5">
+            <div className="text-[11px] text-ink-muted">Model drift</div>
             <div className="mt-1.5">
               <span
-                className={`rounded border px-2 py-0.5 font-mono text-xs uppercase ${badgeClass(
+                className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-medium uppercase ${badgeClass(
                   monitoring.drift.status
                 )}`}
               >
                 {monitoring.drift.status}
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
-              {monitoring.drift.resolved_count}/{monitoring.drift.min_required} resolved predictions
+            <div className="mt-1.5 text-[11px] text-ink-muted">
+              {monitoring.drift.resolved_count}/{monitoring.drift.min_required} resolved
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="text-xs text-slate-400">Beta Launch Gate</div>
-            <div className="mt-1 font-mono text-sm font-bold text-amber-300">
-              {compliance?.commercial_launch_allowed ? "APPROVED" : "INTERNAL BETA ONLY"}
+          <div className="card px-4 py-3.5">
+            <div className="text-[11px] text-ink-muted">Launch gate</div>
+            <div className="mt-1 font-mono text-sm font-semibold text-warn pt-1">
+              {compliance?.commercial_launch_allowed ? "APPROVED" : "INTERNAL BETA"}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
-              WS active: {monitoring.metrics.ws_active_connections} &bull; Paper orders:{" "}
+            <div className="mt-1 text-[11px] text-ink-muted">
+              WS: {monitoring.metrics.ws_active_connections} • Paper:{" "}
               {monitoring.metrics.paper_orders_filled}
             </div>
           </div>
@@ -135,69 +122,66 @@ export function ReadinessPage() {
 
       {/* Security Audit */}
       {security && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-white">Security Readiness Audit</h3>
-            <span className="font-mono text-xs text-slate-400">
-              {security.summary.pass} pass &bull; {security.summary.warn} warn &bull;{" "}
-              {security.summary.blocked_external} blocked_external
+        <section className="card p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">Security readiness audit</h2>
+            <span className="font-mono text-xs text-ink-muted">
+              {security.summary.pass} pass • {security.summary.warn} warn •{" "}
+              {security.summary.blocked_external} blocked
             </span>
           </div>
-          <div className="grid gap-2.5 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {security.checks.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-lg border border-slate-800 bg-slate-950/60 p-3"
-              >
+              <div key={c.id} className="rounded-xl bg-canvas/55 p-3.5">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-200">{c.label}</span>
+                  <span className="text-xs font-medium text-ink">{c.label}</span>
                   <span
-                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${badgeClass(
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase ${badgeClass(
                       c.status
                     )}`}
                   >
                     {c.status}
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">{c.detail}</p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">{c.detail}</p>
               </div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Blueprint §9 Acceptance Matrix */}
+      {/* Blueprint Acceptance Matrix */}
       {compliance && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h3 className="mb-1 text-sm font-semibold text-white">
-            Blueprint &sect;9 Market-Readiness Acceptance Criteria
-          </h3>
-          <p className="mb-3 text-[11px] text-slate-400">{compliance.disclaimer}</p>
+        <section className="card p-5">
+          <h2 className="text-sm font-semibold text-ink">Market-readiness acceptance criteria</h2>
+          <p className="mt-1 mb-4 text-xs text-ink-muted">{compliance.disclaimer}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+              <thead className="border-b border-hairline">
                 <tr>
-                  <th className="py-2 pr-3">Area</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Current Evidence</th>
-                  <th className="py-2">Next Step Before Public Launch</th>
+                  <th className="th-cell pl-0">Area</th>
+                  <th className="th-cell">Status</th>
+                  <th className="th-cell">Current evidence</th>
+                  <th className="th-cell pr-0">Next step</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-hairline">
                 {compliance.criteria.map((row) => (
-                  <tr key={row.area}>
-                    <td className="py-2.5 pr-3 font-semibold text-white">{row.area}</td>
-                    <td className="py-2.5 pr-3">
+                  <tr key={row.area} className="transition hover:bg-white/[0.02]">
+                    <td className="py-3 pr-3 font-medium text-ink whitespace-nowrap">
+                      {row.area}
+                    </td>
+                    <td className="py-3 px-3">
                       <span
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${badgeClass(
+                        className={`inline-block rounded-md px-2 py-0.5 font-mono text-[10px] font-medium uppercase whitespace-nowrap ${badgeClass(
                           row.status
                         )}`}
                       >
                         {row.status}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3 text-slate-300">{row.evidence}</td>
-                    <td className="py-2.5 text-slate-400">{row.next_step}</td>
+                    <td className="py-3 px-3 text-ink-secondary">{row.evidence}</td>
+                    <td className="py-3 pl-3 text-ink-muted">{row.next_step}</td>
                   </tr>
                 ))}
               </tbody>
@@ -206,22 +190,21 @@ export function ReadinessPage() {
         </section>
       )}
 
-      {/* Raw Prometheus /metrics preview */}
-      <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Activity className="h-4 w-4 text-sky-400" /> Prometheus Exposition (
-            <code className="font-mono text-xs">/metrics</code>)
+      {/* Raw Prometheus metrics */}
+      <section className="card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Activity className="h-4 w-4 text-accent" />
+            <span>
+              Prometheus metrics <code className="font-mono text-xs text-ink-muted">/metrics</code>
+            </span>
           </div>
-          <button
-            onClick={() => setShowMetrics((s) => !s)}
-            className="cursor-pointer rounded-md border border-slate-700 px-2.5 py-1 text-xs text-sky-300 hover:bg-slate-800"
-          >
-            {showMetrics ? "Hide" : "Show Raw Metrics"}
+          <button onClick={() => setShowMetrics((s) => !s)} className="btn-secondary">
+            {showMetrics ? "Hide raw metrics" : "Show raw metrics"}
           </button>
         </div>
         {showMetrics && (
-          <pre className="mt-3 max-h-64 overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-[11px] text-slate-300">
+          <pre className="mt-4 max-h-72 overflow-auto rounded-xl bg-canvas/80 p-4 font-mono text-[11px] leading-relaxed text-ink-secondary">
             {metricsRaw}
           </pre>
         )}

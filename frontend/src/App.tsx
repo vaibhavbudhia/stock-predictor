@@ -51,7 +51,7 @@ export function App() {
       onOpenAuth={() => setAuthOpen(true)}
       onLogout={auth.logout}
     >
-      {tab === "multi" && <MultiPage />}
+      {tab === "multi" && <MultiPage onSelectStock={openStock} />}
       {tab === "scanner" && (
         <ScannerPage watchlist={watchlist} onToggleWatch={toggleWatch} onSelectStock={openStock} />
       )}

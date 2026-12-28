@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Lock, RefreshCw, RotateCcw, ShieldAlert, Wallet } from "lucide-react";
+import { Lock, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { m6Api } from "../api/m6Client";
 import type { PaperOrder, PaperPortfolioResponse } from "../types/m6";
 import { ErrorCard, LoadingCard } from "../components/StatusBanner";
@@ -67,21 +67,17 @@ export function PaperTradingPage({
 
   if (!isAuthenticated || !token) {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-slate-800 bg-slate-900/70 p-8 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
-          <Lock className="h-6 w-6" />
+      <div className="card mx-auto max-w-md p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent ring-1 ring-accent/20">
+          <Lock className="h-5 w-5" />
         </div>
-        <h2 className="mt-4 text-lg font-bold text-white">Sign in for Paper Trading</h2>
-        <p className="mt-2 text-xs text-slate-400">
-          Simulated paper portfolios are authenticated and stored per account in Postgres (
-          <code className="font-mono">mp_paper_*</code>) with realistic Indian brokerage, STT,
-          stamp duty, GST, and slippage costs. No real broker orders are ever placed.
+        <h2 className="mt-4 text-base font-semibold text-ink">Sign in to start paper trading</h2>
+        <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
+          Practice with ₹1,00,000 in virtual cash using realistic Indian brokerage, STT, stamp duty,
+          GST and slippage costs. No real broker orders are ever placed.
         </p>
-        <button
-          onClick={onOpenAuth}
-          className="mt-5 cursor-pointer rounded-lg bg-sky-600 px-5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
-        >
-          Sign In / Register
+        <button onClick={onOpenAuth} className="btn-primary mt-6 px-5 py-2.5">
+          Sign in / Register
         </button>
       </div>
     );
@@ -105,7 +101,7 @@ export function PaperTradingPage({
       setPortfolio(res.portfolio);
       setOrders((prev) => [res.order, ...prev]);
       setMsg(
-        `Filled ${res.order.side} ${res.order.quantity} ${res.order.symbol} @ ${fmtInr(res.order.fill_price)} (costs ${fmtInr(res.order.costs_inr)}, source: ${res.price_source})`
+        `Filled ${res.order.side} ${res.order.quantity} ${res.order.symbol} @ ${fmtInr(res.order.fill_price)} • costs ${fmtInr(res.order.costs_inr)} (${res.price_source})`
       );
       setNote("");
     } catch (err) {
@@ -128,43 +124,27 @@ export function PaperTradingPage({
 
   return (
     <div className="space-y-5">
+      {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Wallet className="h-5 w-5 text-emerald-400" />
-          <div>
-            <h2 className="text-lg font-bold text-white">Paper-Trading Portfolio (Simulation)</h2>
-            <p className="text-xs text-slate-400">
-              Virtual cash only &bull; Long-only cash equity fills using Month 3 cost models
-            </p>
-          </div>
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-up-soft px-3 py-1 text-[11px] font-medium text-up">
+          <ShieldCheck className="h-3.5 w-3.5" /> Simulation only — no real orders
+        </span>
         <div className="flex items-center gap-2">
-          <button
-            onClick={load}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
-          >
+          <button onClick={load} className="btn-secondary">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
           <button
             onClick={handleReset}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-down/25 bg-down-soft px-3 py-2 text-xs font-medium text-down transition hover:bg-down/20"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset ₹1L
           </button>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-950/20 px-3.5 py-2 text-xs text-amber-200">
-        <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
-        <span>
-          <strong>Simulation Only:</strong> <code>real_orders_enabled: false</code>. No broker API
-          or live order execution exists in this release.
-        </span>
-      </div>
-
       {error && <ErrorCard title="Paper trading error" message={error} />}
       {msg && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 font-mono text-xs text-emerald-300">
+        <div className="rounded-xl border border-up/20 bg-up-soft px-4 py-2.5 font-mono text-xs text-up">
           {msg}
         </div>
       )}
@@ -174,24 +154,32 @@ export function PaperTradingPage({
       ) : (
         portfolio && (
           <>
-            {/* KPI strip */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {/* KPI Strip */}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               {[
-                { label: "Total Equity", value: fmtInr(portfolio.total_equity) },
-                { label: "Virtual Cash", value: fmtInr(portfolio.cash_balance) },
-                { label: "Realized P&L", value: fmtInr(portfolio.realized_pnl), colored: portfolio.realized_pnl },
-                { label: "Unrealized P&L", value: fmtInr(portfolio.unrealized_pnl), colored: portfolio.unrealized_pnl },
-                { label: "Costs Paid", value: fmtInr(portfolio.total_costs_paid) },
+                { label: "Total equity", value: fmtInr(portfolio.total_equity) },
+                { label: "Virtual cash", value: fmtInr(portfolio.cash_balance) },
+                {
+                  label: "Realized P&L",
+                  value: fmtInr(portfolio.realized_pnl),
+                  colored: portfolio.realized_pnl,
+                },
+                {
+                  label: "Unrealized P&L",
+                  value: fmtInr(portfolio.unrealized_pnl),
+                  colored: portfolio.unrealized_pnl,
+                },
+                { label: "Costs paid", value: fmtInr(portfolio.total_costs_paid) },
               ].map((k) => (
-                <div key={k.label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400">{k.label}</div>
+                <div key={k.label} className="card px-4 py-3.5">
+                  <div className="text-[11px] text-ink-muted">{k.label}</div>
                   <div
-                    className={`mt-1 font-mono text-base font-bold ${
+                    className={`mt-1 font-mono text-base font-semibold tabular ${
                       k.colored === undefined
-                        ? "text-white"
+                        ? "text-ink"
                         : k.colored >= 0
-                          ? "text-emerald-400"
-                          : "text-rose-400"
+                          ? "text-up"
+                          : "text-down"
                     }`}
                   >
                     {k.value}
@@ -200,37 +188,36 @@ export function PaperTradingPage({
               ))}
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-3">
+            <div className="grid gap-5 lg:grid-cols-12">
               {/* Order Ticket */}
-              <form
-                onSubmit={submitOrder}
-                className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-              >
-                <h3 className="text-sm font-semibold text-white">Simulated Order Ticket</h3>
-                <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1">
+              <form onSubmit={submitOrder} className="card space-y-4 p-5 lg:col-span-4">
+                <h3 className="text-sm font-semibold text-ink">Order ticket</h3>
+
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-canvas/80 p-1">
                   {(["BUY", "SELL"] as const).map((s) => (
                     <button
                       type="button"
                       key={s}
                       onClick={() => setSide(s)}
-                      className={`cursor-pointer rounded-md py-1.5 text-xs font-bold ${
+                      className={`cursor-pointer rounded-lg py-2 text-xs font-semibold transition ${
                         side === s
                           ? s === "BUY"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-rose-500/20 text-rose-300"
-                          : "text-slate-400"
+                            ? "bg-up-soft text-up"
+                            : "bg-down-soft text-down"
+                          : "text-ink-muted hover:text-ink-secondary"
                       }`}
                     >
                       {s}
                     </button>
                   ))}
                 </div>
+
                 <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Symbol</label>
+                  <label className="mb-1.5 block text-xs text-ink-secondary">Symbol</label>
                   <select
                     value={symbol}
                     onChange={(e) => setSymbol(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 font-mono text-xs text-white"
+                    className="control w-full px-3 py-2 font-mono text-xs"
                   >
                     {STARTER_SYMBOLS.map((s) => (
                       <option key={s} value={s}>
@@ -239,34 +226,36 @@ export function PaperTradingPage({
                     ))}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Quantity</label>
+                    <label className="mb-1.5 block text-xs text-ink-secondary">Quantity</label>
                     <input
                       type="number"
                       min={1}
                       value={quantity}
                       onChange={(e) => setQuantity(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 font-mono text-xs text-white"
+                      className="control w-full px-3 py-2 font-mono text-xs"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">
-                      Price (optional)
+                    <label className="mb-1.5 block text-xs text-ink-secondary">
+                      Price <span className="text-ink-muted">(opt.)</span>
                     </label>
                     <input
                       type="number"
                       step="0.05"
                       min={0}
-                      placeholder="Auto quote"
+                      placeholder="Auto"
                       value={priceOverride}
                       onChange={(e) => setPriceOverride(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 font-mono text-xs text-white placeholder-slate-500"
+                      className="control w-full px-3 py-2 font-mono text-xs"
                     />
                   </div>
                 </div>
+
                 <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Cost Preset</label>
+                  <label className="mb-1.5 block text-xs text-ink-secondary">Cost model</label>
                   <select
                     value={costPreset}
                     onChange={(e) =>
@@ -274,68 +263,76 @@ export function PaperTradingPage({
                         e.target.value as "india_delivery" | "india_intraday" | "zero"
                       )
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 font-mono text-xs text-white"
+                    className="control w-full px-3 py-2 text-xs"
                   >
-                    <option value="india_delivery">india_delivery (~32.2 bps RT)</option>
-                    <option value="india_intraday">india_intraday</option>
-                    <option value="zero">zero (gross)</option>
+                    <option value="india_delivery">India delivery (~32.2 bps RT)</option>
+                    <option value="india_intraday">India intraday</option>
+                    <option value="zero">Zero cost (gross)</option>
                   </select>
                 </div>
+
                 <input
                   type="text"
-                  placeholder="Optional trade thesis / note..."
+                  placeholder="Optional trade thesis or note..."
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white placeholder-slate-500"
+                  className="control w-full px-3 py-2 text-xs"
                 />
+
                 <button
                   type="submit"
-                  className={`w-full cursor-pointer rounded-lg py-2 text-xs font-bold text-white ${
-                    side === "BUY"
-                      ? "bg-emerald-600 hover:bg-emerald-500"
-                      : "bg-rose-600 hover:bg-rose-500"
+                  className={`w-full cursor-pointer rounded-lg py-2.5 text-xs font-semibold text-slate-950 transition active:scale-[0.98] ${
+                    side === "BUY" ? "bg-up hover:bg-emerald-300" : "bg-down hover:bg-rose-300"
                   }`}
                 >
-                  Place Simulated {side} Order
+                  Place simulated {side} order
                 </button>
               </form>
 
-              {/* Positions */}
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 lg:col-span-2">
-                <h3 className="mb-3 text-sm font-semibold text-white">
-                  Open Positions ({portfolio.position_count})
+              {/* Open Positions */}
+              <div className="card p-5 lg:col-span-8">
+                <h3 className="mb-4 text-sm font-semibold text-ink">
+                  Open positions{" "}
+                  <span className="font-normal text-ink-muted">({portfolio.position_count})</span>
                 </h3>
                 {portfolio.positions.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-500">
-                    No open paper positions yet.
+                  <p className="py-12 text-center text-xs text-ink-muted">
+                    No open paper positions yet. Place a simulated buy order to begin.
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                      <thead className="border-b border-hairline">
                         <tr>
-                          <th className="py-2 pr-3">Symbol</th>
-                          <th className="py-2 pr-3">Qty</th>
-                          <th className="py-2 pr-3">Avg Cost</th>
-                          <th className="py-2 pr-3">Mkt Price</th>
-                          <th className="py-2 pr-3">Value</th>
-                          <th className="py-2">Unrealized P&amp;L</th>
+                          <th className="th-cell pl-0">Symbol</th>
+                          <th className="th-cell text-right">Qty</th>
+                          <th className="th-cell text-right">Avg cost</th>
+                          <th className="th-cell text-right">Market</th>
+                          <th className="th-cell text-right">Value</th>
+                          <th className="th-cell pr-0 text-right">Unrealized P&amp;L</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70 font-mono">
+                      <tbody className="divide-y divide-hairline font-mono tabular">
                         {portfolio.positions.map((p) => (
-                          <tr key={p.symbol}>
-                            <td className="py-2 pr-3 font-bold text-sky-300">{p.symbol}</td>
-                            <td className="py-2 pr-3">{p.quantity}</td>
-                            <td className="py-2 pr-3">{fmtInr(p.avg_cost)}</td>
-                            <td className="py-2 pr-3">{fmtInr(p.market_price)}</td>
-                            <td className="py-2 pr-3">{fmtInr(p.market_value)}</td>
+                          <tr key={p.symbol} className="transition hover:bg-white/[0.02]">
+                            <td className="py-3 pr-3 font-semibold text-ink">{p.symbol}</td>
+                            <td className="py-3 px-3 text-right text-ink-secondary">{p.quantity}</td>
+                            <td className="py-3 px-3 text-right text-ink-secondary">
+                              {fmtInr(p.avg_cost)}
+                            </td>
+                            <td className="py-3 px-3 text-right text-ink">
+                              {fmtInr(p.market_price)}
+                            </td>
+                            <td className="py-3 px-3 text-right text-ink-secondary">
+                              {fmtInr(p.market_value)}
+                            </td>
                             <td
-                              className={`py-2 ${
-                                p.unrealized_pnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                              className={`py-3 pl-3 text-right ${
+                                p.unrealized_pnl >= 0 ? "text-up" : "text-down"
                               }`}
                             >
-                              {fmtInr(p.unrealized_pnl)} ({p.unrealized_pnl_pct}%)
+                              {fmtInr(p.unrealized_pnl)}{" "}
+                              <span className="opacity-80">({p.unrealized_pnl_pct}%)</span>
                             </td>
                           </tr>
                         ))}
@@ -347,46 +344,50 @@ export function PaperTradingPage({
             </div>
 
             {/* Order History */}
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-white">
-                Order Ledger ({orders.length})
+            <div className="card p-5">
+              <h3 className="mb-4 text-sm font-semibold text-ink">
+                Order ledger <span className="font-normal text-ink-muted">({orders.length})</span>
               </h3>
               {orders.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-500">No simulated orders yet.</p>
+                <p className="py-8 text-center text-xs text-ink-muted">No simulated orders yet.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                    <thead className="border-b border-hairline">
                       <tr>
-                        <th className="py-2 pr-3">Order ID</th>
-                        <th className="py-2 pr-3">Side</th>
-                        <th className="py-2 pr-3">Symbol</th>
-                        <th className="py-2 pr-3">Qty</th>
-                        <th className="py-2 pr-3">Fill</th>
-                        <th className="py-2 pr-3">Costs</th>
-                        <th className="py-2 pr-3">Realized P&amp;L</th>
-                        <th className="py-2">Time</th>
+                        <th className="th-cell pl-0">Side</th>
+                        <th className="th-cell">Symbol</th>
+                        <th className="th-cell text-right">Qty</th>
+                        <th className="th-cell text-right">Fill</th>
+                        <th className="th-cell text-right">Costs</th>
+                        <th className="th-cell text-right">Realized P&amp;L</th>
+                        <th className="th-cell">Time</th>
+                        <th className="th-cell pr-0">Order ID</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/70 font-mono">
+                    <tbody className="divide-y divide-hairline font-mono tabular">
                       {orders.map((o) => (
-                        <tr key={o.order_id}>
-                          <td className="py-2 pr-3 text-slate-400">{o.order_id}</td>
-                          <td
-                            className={`py-2 pr-3 font-bold ${
-                              o.side === "BUY" ? "text-emerald-400" : "text-rose-400"
-                            }`}
-                          >
-                            {o.side}
+                        <tr key={o.order_id} className="transition hover:bg-white/[0.02]">
+                          <td className="py-3 pr-3">
+                            <span
+                              className={`rounded-md px-2 py-0.5 font-sans text-[10px] font-semibold ${
+                                o.side === "BUY" ? "bg-up-soft text-up" : "bg-down-soft text-down"
+                              }`}
+                            >
+                              {o.side}
+                            </span>
                           </td>
-                          <td className="py-2 pr-3 text-white">{o.symbol}</td>
-                          <td className="py-2 pr-3">{o.quantity}</td>
-                          <td className="py-2 pr-3">{fmtInr(o.fill_price)}</td>
-                          <td className="py-2 pr-3 text-amber-300">{fmtInr(o.costs_inr)}</td>
-                          <td className="py-2 pr-3">
+                          <td className="py-3 px-3 font-medium text-ink">{o.symbol}</td>
+                          <td className="py-3 px-3 text-right text-ink-secondary">{o.quantity}</td>
+                          <td className="py-3 px-3 text-right text-ink">{fmtInr(o.fill_price)}</td>
+                          <td className="py-3 px-3 text-right text-warn">{fmtInr(o.costs_inr)}</td>
+                          <td className="py-3 px-3 text-right text-ink-secondary">
                             {o.side === "SELL" ? fmtInr(o.realized_pnl) : "—"}
                           </td>
-                          <td className="py-2 text-slate-500">{o.created_at.slice(0, 19)}</td>
+                          <td className="py-3 px-3 text-[11px] text-ink-muted whitespace-nowrap">
+                            {o.created_at.slice(0, 19)}
+                          </td>
+                          <td className="py-3 pl-3 text-[11px] text-ink-muted">{o.order_id}</td>
                         </tr>
                       ))}
                     </tbody>

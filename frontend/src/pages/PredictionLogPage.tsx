@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, RefreshCw } from "lucide-react";
+import { CheckCircle2, RefreshCw, Search } from "lucide-react";
 import { api } from "../api/client";
 import type { PredictionLogEntry } from "../types/api";
 import { SignalBadge } from "../components/SignalBadge";
@@ -47,130 +47,182 @@ export function PredictionLogPage({ onSelectStock }: { onSelectStock: (s: string
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-white">Immutable Prediction Log</h2>
-          <p className="text-xs text-slate-400">
-            Append-only history enforced by PostgreSQL triggers. Outcomes are stored separately.
-          </p>
+      {/* Filters & Actions */}
+      <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-52">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+            <input
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void load()}
+              placeholder="Filter symbol (Enter)"
+              className="control w-full py-2 pr-3 pl-9 text-xs"
+            />
+          </div>
+          <select
+            value={signal}
+            onChange={(e) => setSignal(e.target.value)}
+            aria-label="Filter by signal"
+            className="control px-3 py-2 text-xs"
+          >
+            <option value="">All signals</option>
+            <option value="Bullish">Bullish</option>
+            <option value="Bearish">Bearish</option>
+            <option value="Neutral">Neutral</option>
+            <option value="No-signal">No-signal</option>
+          </select>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => void handleResolve()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" /> Resolve Pending
-          </button>
-          <button
-            onClick={() => void load()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
-          >
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => void load()} className="btn-secondary">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+          <button onClick={() => void handleResolve()} className="btn-primary">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Resolve pending
           </button>
         </div>
       </div>
 
       {msg && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3.5 py-2 text-xs text-emerald-200">
+        <div className="rounded-xl border border-up/20 bg-up-soft px-4 py-2.5 text-xs text-up">
           {msg}
         </div>
       )}
-
-      <div className="flex flex-wrap gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-        <input
-          value={symbol}
-          onChange={(e) => setSymbol(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void load()}
-          placeholder="Filter symbol (Enter)"
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
-        />
-        <select
-          value={signal}
-          onChange={(e) => setSignal(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
-        >
-          <option value="">All signals</option>
-          <option value="Bullish">Bullish</option>
-          <option value="Bearish">Bearish</option>
-          <option value="Neutral">Neutral</option>
-          <option value="No-signal">No-signal</option>
-        </select>
-      </div>
 
       {loading && <LoadingCard label="Loading immutable prediction log..." />}
       {!loading && error && <ErrorCard title="Prediction log unavailable" message={error} />}
       {!loading && !error && items.length === 0 && (
         <EmptyCard
           title="No logged predictions yet"
-          message="Open the Scanner tab and click 'Generate & Log Snapshot' to record your first immutable predictions."
+          message="Open the Scanner view and click 'Log Snapshot' to record your first immutable daily predictions."
         />
       )}
 
       {!loading && !error && items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-900 text-[11px] uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="px-3 py-3">Symbol</th>
-                <th className="px-3 py-3">As-of &rarr; Target</th>
-                <th className="px-3 py-3">Signal</th>
-                <th className="px-3 py-3">Pred Class</th>
-                <th className="px-3 py-3">Actual</th>
-                <th className="px-3 py-3 text-right">Realized</th>
-                <th className="px-3 py-3">Outcome</th>
-                <th className="px-3 py-3">Model</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {items.map(({ prediction: p, outcome: o }) => (
-                <tr key={p.prediction_id} className="hover:bg-slate-800/40">
-                  <td className="px-3 py-2.5">
+        <>
+          {/* Desktop Table */}
+          <div className="card hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-hairline bg-white/[0.015]">
+                  <tr>
+                    <th className="th-cell">Symbol</th>
+                    <th className="th-cell">Period</th>
+                    <th className="th-cell">Signal</th>
+                    <th className="th-cell">Predicted</th>
+                    <th className="th-cell">Actual</th>
+                    <th className="th-cell text-right">Realized</th>
+                    <th className="th-cell">Outcome</th>
+                    <th className="th-cell">Model</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {items.map(({ prediction: p, outcome: o }) => (
+                    <tr key={p.prediction_id} className="transition hover:bg-white/[0.025]">
+                      <td className="px-4 py-3">
+                        <button
+                          onClick={() => onSelectStock(p.instrument_id)}
+                          className="cursor-pointer font-semibold text-ink transition hover:text-accent"
+                        >
+                          {p.instrument_id}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-ink-secondary tabular whitespace-nowrap">
+                        {p.as_of_date} &rarr; {p.target_date}
+                      </td>
+                      <td className="px-4 py-3">
+                        <SignalBadge signal={p.signal} reason={p.signal_reason} />
+                      </td>
+                      <td className="px-4 py-3 capitalize text-ink-secondary">
+                        {p.predicted_class}
+                      </td>
+                      <td className="px-4 py-3 capitalize text-ink-secondary">
+                        {o ? o.actual_class : <span className="text-ink-muted">Pending</span>}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular">
+                        {o ? (
+                          <span className={o.realized_return >= 0 ? "text-up" : "text-down"}>
+                            {o.realized_return >= 0 ? "+" : ""}
+                            {(o.realized_return * 100).toFixed(2)}%
+                          </span>
+                        ) : (
+                          <span className="text-ink-muted">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {!o ? (
+                          <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                            Pending
+                          </span>
+                        ) : o.is_signal_hit === null ? (
+                          <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-ink-secondary">
+                            Abstained
+                          </span>
+                        ) : o.is_signal_hit ? (
+                          <span className="rounded-md bg-up-soft px-2 py-0.5 text-[10px] font-semibold text-up">
+                            HIT
+                          </span>
+                        ) : (
+                          <span className="rounded-md bg-down-soft px-2 py-0.5 text-[10px] font-semibold text-down">
+                            MISS
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[10px] text-ink-muted">
+                        {p.model_version}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="grid grid-cols-1 gap-2.5 md:hidden">
+            {items.map(({ prediction: p, outcome: o }) => (
+              <div key={p.prediction_id} className="card space-y-2.5 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
                     <button
                       onClick={() => onSelectStock(p.instrument_id)}
-                      className="cursor-pointer font-semibold text-sky-300 hover:underline"
+                      className="cursor-pointer text-sm font-semibold text-ink hover:text-accent"
                     >
                       {p.instrument_id}
                     </button>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300">
-                    {p.as_of_date} &rarr; {p.target_date}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <SignalBadge signal={p.signal} reason={p.signal_reason} />
-                  </td>
-                  <td className="px-3 py-2.5 font-mono capitalize text-slate-300">{p.predicted_class}</td>
-                  <td className="px-3 py-2.5 font-mono capitalize text-slate-300">
-                    {o ? o.actual_class : <span className="text-slate-500">pending</span>}
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono">
-                    {o ? (
-                      <span className={o.realized_return >= 0 ? "text-emerald-300" : "text-rose-300"}>
-                        {o.realized_return >= 0 ? "+" : ""}
-                        {(o.realized_return * 100).toFixed(2)}%
-                      </span>
-                    ) : (
-                      "—"
+                    <div className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                      {p.as_of_date} &rarr; {p.target_date}
+                    </div>
+                  </div>
+                  <SignalBadge signal={p.signal} reason={p.signal_reason} />
+                </div>
+                <div className="flex items-center justify-between border-t border-hairline pt-2.5 text-xs">
+                  <span className="text-ink-secondary capitalize">
+                    Pred: <span className="text-ink">{p.predicted_class}</span>
+                    {o && (
+                      <>
+                        {" "}
+                        • Actual: <span className="text-ink">{o.actual_class}</span>
+                      </>
                     )}
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px]">
+                  </span>
+                  <span className="font-mono">
                     {!o ? (
-                      <span className="text-slate-500">pending</span>
+                      <span className="text-ink-muted">Pending</span>
                     ) : o.is_signal_hit === null ? (
-                      <span className="text-slate-400">abstained</span>
+                      <span className="text-ink-secondary">Abstained</span>
                     ) : o.is_signal_hit ? (
-                      <span className="text-emerald-300">HIT</span>
+                      <span className="font-semibold text-up">HIT</span>
                     ) : (
-                      <span className="text-rose-300">MISS</span>
+                      <span className="font-semibold text-down">MISS</span>
                     )}
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-[10px] text-slate-400">
-                    {p.model_version}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
